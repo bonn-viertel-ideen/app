@@ -5,8 +5,8 @@
   "lang": "de",
   "start_url": "/#karte",
   "display": "standalone",
-  "background_color": "#e8412c",
-  "theme_color": "#e8412c",
+  "background_color": "#0b3c46",
+  "theme_color": "#0b3c46",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

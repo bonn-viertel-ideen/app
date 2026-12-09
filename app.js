@@ -1,6 +1,6 @@
 {
 /* ================= Daten & Konstanten ================= */
-const V={kessenich:{n:'Kessenich',c:'#ff8a65'},dottendorf:{n:'Dottendorf',c:'#ffd43b'},friesdorf:{n:'Friesdorf',c:'#f783ac'}};
+const V={kessenich:{n:'Kessenich',c:'#2ec4b6'},dottendorf:{n:'Dottendorf',c:'#5aa9e6'},friesdorf:{n:'Friesdorf',c:'#b8a1ff'}};
 // Beispielorte: später durch die echten Möglichkeitsorte ersetzen (id-Format: Buchstabe + Zahl)
 const PLACES=[
  {id:'k1',v:'kessenich',n:'Platz vor der Kirche',bg:'platz',x:196,y:66},
@@ -103,26 +103,26 @@ const depth=y=>0.55+(y-HZ)/140*0.75;
 function backdrop(bg,seed,photo){
   if(photo)return `<image href="${esc(photo)}" x="0" y="0" width="360" height="270" preserveAspectRatio="xMidYMid slice"/>`;
   let r=seed*7919%2147483647||7;const rnd=()=>(r=r*16807%2147483647)/2147483647;
-  const pal=['#f4a261','#e9c46a','#a8dadc','#f6bd60','#ffafcc','#cdb4db','#f28482','#bde0fe'];
-  let o=`<rect width="360" height="${HZ}" fill="url(#sky)"/><circle cx="318" cy="32" r="16" fill="#ffe066"/>`;
+  const pal=['#cfdcdb','#b7cbc9','#e3e8e6','#a9c0c3','#d8d2c6','#c2d4d6','#9db5b8','#e8ece9'];
+  let o=`<rect width="360" height="${HZ}" fill="url(#sky)"/><circle cx="318" cy="32" r="16" fill="#f3ffb8"/>`;
   let x=-6;
   while(x<366){const w=38+rnd()*30,bh=48+rnd()*56,c=pal[Math.floor(rnd()*pal.length)];
     o+=`<rect x="${x}" y="${HZ-bh}" width="${w}" height="${bh}" fill="${c}"/><rect x="${x}" y="${HZ-bh}" width="${w}" height="6" fill="#000" opacity=".12"/>`;
     for(let yy=HZ-bh+14;yy<HZ-14;yy+=17)for(let xx=x+7;xx<x+w-9;xx+=13)o+=`<rect x="${xx}" y="${yy}" width="7" height="9" rx="1" fill="#fff" opacity=".75"/>`;
     x+=w+2}
   if(bg==='platz')o+=`<rect y="${HZ}" width="360" height="140" fill="url(#pf)"/>`;
-  else if(bg==='wiese'){o+=`<rect y="${HZ}" width="360" height="140" fill="#8fd06a"/>`;for(let k=0;k<26;k++){const tx=rnd()*360,ty=HZ+8+rnd()*130;o+=`<path d="M${tx} ${ty}l2 -6l2 6l2 -5l1 5" stroke="#5fa83e" stroke-width="1.6" fill="none"/>`}}
-  else if(bg==='brache'){o+=`<rect y="${HZ}" width="360" height="140" fill="#c9a37b"/>`;for(let k=0;k<9;k++)o+=`<ellipse cx="${rnd()*360}" cy="${HZ+15+rnd()*120}" rx="${20+rnd()*30}" ry="${4+rnd()*6}" fill="#b48c63"/>`;for(let k=0;k<12;k++){const tx=rnd()*360,ty=HZ+10+rnd()*120;o+=`<path d="M${tx} ${ty}l3 -8l2 8l3 -6" stroke="#7aa34a" stroke-width="1.8" fill="none"/>`}o+=`<path d="M0 ${HZ+6}H360" stroke="#8d8d8d" stroke-width="1.5"/>`;for(let fx=4;fx<360;fx+=14)o+=`<path d="M${fx} ${HZ+12}V${HZ-6}" stroke="#8d8d8d" stroke-width="1.5"/>`}
+  else if(bg==='wiese'){o+=`<rect y="${HZ}" width="360" height="140" fill="#a7cf94"/>`;for(let k=0;k<26;k++){const tx=rnd()*360,ty=HZ+8+rnd()*130;o+=`<path d="M${tx} ${ty}l2 -6l2 6l2 -5l1 5" stroke="#7fae6c" stroke-width="1.6" fill="none"/>`}}
+  else if(bg==='brache'){o+=`<rect y="${HZ}" width="360" height="140" fill="#cfc0a6"/>`;for(let k=0;k<9;k++)o+=`<ellipse cx="${rnd()*360}" cy="${HZ+15+rnd()*120}" rx="${20+rnd()*30}" ry="${4+rnd()*6}" fill="#bfae92"/>`;for(let k=0;k<12;k++){const tx=rnd()*360,ty=HZ+10+rnd()*120;o+=`<path d="M${tx} ${ty}l3 -8l2 8l3 -6" stroke="#7aa34a" stroke-width="1.8" fill="none"/>`}o+=`<path d="M0 ${HZ+6}H360" stroke="#8d8d8d" stroke-width="1.5"/>`;for(let fx=4;fx<360;fx+=14)o+=`<path d="M${fx} ${HZ+12}V${HZ-6}" stroke="#8d8d8d" stroke-width="1.5"/>`}
   else{o+=`<rect y="${HZ}" width="360" height="74" fill="url(#pf)"/><rect y="${HZ+74}" width="360" height="5" fill="#b0a898"/><rect y="${HZ+79}" width="360" height="61" fill="#5c5f66"/>`;for(let dx=10;dx<360;dx+=44)o+=`<rect x="${dx}" y="${HZ+107}" width="24" height="4" fill="#fff" opacity=".85"/>`}
   return o}
 const okItem=t=>t&&STN[t.t]&&isFinite(t.x)&&isFinite(t.y);
 function sceneSVG(idea,o={}){
   const items=(idea.items||[]).filter(okItem);
   const it=items.map((t,i)=>({...t,i})).sort((a,b)=>a.y-b.y);
-  const stk=it.map(t=>{const d=depth(t.y)*(+t.k||1);return `<g data-i="${t.i}" transform="translate(${(+t.x).toFixed(1)} ${(+t.y).toFixed(1)}) scale(${(t.f?-d:d).toFixed(3)} ${d.toFixed(3)})" style="cursor:grab">${o.sel===t.i?'<ellipse rx="40" ry="9" fill="none" stroke="#e8412c" stroke-width="2.5" stroke-dasharray="5 4"/>':''}<use href="#s-${t.t}"/></g>`}).join('');
+  const stk=it.map(t=>{const d=depth(t.y)*(+t.k||1);return `<g data-i="${t.i}" transform="translate(${(+t.x).toFixed(1)} ${(+t.y).toFixed(1)}) scale(${(t.f?-d:d).toFixed(3)} ${d.toFixed(3)})" style="cursor:grab">${o.sel===t.i?'<ellipse rx="40" ry="9" fill="none" stroke="#0b3c46" stroke-width="2.5" stroke-dasharray="5 4"/>':''}<use href="#s-${t.t}"/></g>`}).join('');
   const p=place(idea.place_id);
   let out=backdrop(idea.bg||p.bg,p.id.charCodeAt(1)*31+p.id.charCodeAt(0),o.photo);
-  if(o.cmp!=null)out+=`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${stk}</g><path d="M${o.cmp} 0V270" stroke="#fff" stroke-width="3"/><circle cx="${o.cmp}" cy="135" r="13" fill="#fff"/><path d="M${o.cmp-5} 130l-4 5 4 5M${o.cmp+5} 130l4 5-4 5" stroke="#1b3a8c" stroke-width="2" fill="none"/>`;
+  if(o.cmp!=null)out+=`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${stk}</g><path d="M${o.cmp} 0V270" stroke="#fff" stroke-width="3"/><circle cx="${o.cmp}" cy="135" r="13" fill="#fff"/><path d="M${o.cmp-5} 130l-4 5 4 5M${o.cmp+5} 130l4 5-4 5" stroke="#0b3c46" stroke-width="2" fill="none"/>`;
   else out+=stk;
   return out}
 const mini=(idea,key,photo)=>`<svg viewBox="0 0 360 270" role="img" aria-label="${esc(idea.title||'Idee')}">${sceneSVG(idea,{key,photo})}</svg>`;
@@ -163,13 +163,13 @@ function drawMap(){
   $('map-note').textContent=pending?'Wähle den Ort für deinen Entwurf vom Begleiter.':'Karte schematisch, Orte sind Beispiele. Tippe auf einen Ort.';
   $('vfilter').innerHTML=[['alle','Alle Viertel'],...Object.entries(V).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${k}">${k!=='alle'?`<i style="background:${V[k].c}"></i>`:''}${n}</button>`).join('');
   const cnt=id=>IDEAS.filter(i=>i.place_id===id).length;
-  let o=`<rect width="360" height="300" fill="#f6efe2"/><path d="M0 60Q120 52 300 20M0 210Q160 190 300 150M100 0Q120 150 90 300M180 0Q170 150 220 300" stroke="#e5d9c4" stroke-width="7" fill="none"/>`;
-  o+=`<path d="M300 0C276 80 330 168 296 300H360V0Z" fill="#4dabf7"/><path d="M312 40C300 90 334 160 312 250" stroke="#a5d8ff" stroke-width="2" fill="none" stroke-dasharray="6 8"/><text x="334" y="150" fill="#fff" font-family="Fredoka" font-size="15" font-weight="600" transform="rotate(80 334 150)" text-anchor="middle">Rhein</text>`;
-  o+=`<path d="M150 18V6M146 10l4-4 4 4" stroke="#8a7f6c" stroke-width="2" fill="none"/><text x="160" y="15" font-size="11" fill="#8a7f6c" font-family="Nunito" font-weight="700">Innenstadt</text>`;
-  for(const k in V){const dim=vf!=='alle'&&vf!==k;o+=`<path d="${AREAS[k]}" fill="${V[k].c}" opacity="${dim?.25:.85}" stroke="#fff" stroke-width="3"/><text x="${LBL[k][0]}" y="${LBL[k][1]}" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="16" fill="#1d1f24" opacity="${dim?.4:1}" style="paint-order:stroke;stroke:#fff;stroke-width:4px">${V[k].n}</text>`}
-  [[110,40],[40,230],[280,280],[20,40],[128,284]].forEach(([x,y])=>o+=`<circle cx="${x}" cy="${y}" r="9" fill="#69db7c"/><circle cx="${x+7}" cy="${y+3}" r="6" fill="#40c057"/>`);
+  let o=`<rect width="360" height="300" fill="#eaf1f0"/><path d="M0 60Q120 52 300 20M0 210Q160 190 300 150M100 0Q120 150 90 300M180 0Q170 150 220 300" stroke="#ffffff" stroke-width="7" fill="none"/>`;
+  o+=`<path d="M300 0C276 80 330 168 296 300H360V0Z" fill="#3a8fb7"/><path d="M312 40C300 90 334 160 312 250" stroke="#9fd1e6" stroke-width="2" fill="none" stroke-dasharray="6 8"/><text x="334" y="150" fill="#fff" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" transform="rotate(80 334 150)" text-anchor="middle">Rhein</text>`;
+  o+=`<path d="M150 18V6M146 10l4-4 4 4" stroke="#6b8187" stroke-width="2" fill="none"/><text x="160" y="15" font-size="11" fill="#6b8187" font-family="system-ui, -apple-system, sans-serif" font-weight="700">Innenstadt</text>`;
+  for(const k in V){const dim=vf!=='alle'&&vf!==k;o+=`<path d="${AREAS[k]}" fill="${V[k].c}" opacity="${dim?.25:.85}" stroke="#fff" stroke-width="3"/><text x="${LBL[k][0]}" y="${LBL[k][1]}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="16" fill="#1d1f24" opacity="${dim?.4:1}" style="paint-order:stroke;stroke:#fff;stroke-width:4px">${V[k].n}</text>`}
+  [[110,40],[40,230],[280,280],[20,40],[128,284]].forEach(([x,y])=>o+=`<circle cx="${x}" cy="${y}" r="9" fill="#a7cf94"/><circle cx="${x+7}" cy="${y+3}" r="6" fill="#7fae6c"/>`);
   PLACES.forEach(p=>{if(vf!=='alle'&&vf!==p.v)return;const n=cnt(p.id);
-    o+=`<g data-p="${p.id}" transform="translate(${p.x} ${p.y})" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(p.n)}, ${n} Ideen"><circle r="22" fill="transparent"/><ellipse cy="2" rx="7" ry="2.5" fill="#000" opacity=".2"/><path d="M0 0C-4 -8 -13 -13 -13 -22A13 13 0 1 1 13 -22C13 -13 4 -8 0 0Z" fill="${pending?'#1b3a8c':'#e8412c'}" stroke="#fff" stroke-width="2"/><text y="-17" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="13" fill="#fff">${n||'+'}</text></g>`});
+    o+=`<g data-p="${p.id}" transform="translate(${p.x} ${p.y})" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(p.n)}, ${n} Ideen"><circle r="22" fill="transparent"/><ellipse cy="2" rx="7" ry="2.5" fill="#000" opacity=".2"/><path d="M0 0C-4 -8 -13 -13 -13 -22A13 13 0 1 1 13 -22C13 -13 4 -8 0 0Z" fill="${pending?'#c6f432':'#0b3c46'}" stroke="#fff" stroke-width="2"/><text y="-17" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="13" fill="${pending?'#0b3c46':'#c6f432'}">${n||'+'}</text></g>`});
   $('map').innerHTML=o}
 $('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){vf=b.dataset.v;drawMap()}});
 $('nudge').addEventListener('click',()=>{chatSeed=NUDGES[nudgeI%NUDGES.length];show('begleiter')});
@@ -243,7 +243,7 @@ $('w-send').addEventListener('click',async()=>{if(sending)return;const title=$('
     openId=idea.id;$('okprev').innerHTML=mini(idea,'ok',draft.photo);await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
   finally{sending=false;$('w-send').textContent='Idee veröffentlichen'}});
-function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=$('conf');const cols=['#e8412c','#ffd43b','#1b3a8c','#69db7c','#f783ac'];
+function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=$('conf');const cols=['#c6f432','#0e6470','#2ec4b6','#ffffff','#5aa9e6'];
   c.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${Math.random()*.5}s;animation-duration:${1.2+Math.random()}s"></i>`).join('');setTimeout(()=>c.innerHTML='',2600)}
 $('ok-share').addEventListener('click',()=>share(IDEAS.find(i=>i.id===openId)));
 $('ok-open').addEventListener('click',()=>openIdea(openId));
