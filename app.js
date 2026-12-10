@@ -339,7 +339,7 @@ async function share(i){if(!i)return;const url=`${location.origin}${location.pat
 
 /* ================= Board ================= */
 function card(i){const l=loc(i);
-  return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}</div><h3>${esc(i.title)}</h3>
+  return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Vision</span>':''}</div><h3>${esc(i.title)}</h3>
   <div class="meta"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
   <span class="tags" style="margin:0 0 0 auto"><span>${esc(i.category||catOf(i.needs||[],i.items||[]))}</span></span></div></article>`}
@@ -375,6 +375,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   const tl=STEPS.map((x,k)=>`<li class="${k<=stepOf(i)?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung<small>${esc(i.answer)}</small></li>`:'');
   $('detail').innerHTML=`<div class="dt"><div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div>
   ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
+  ${i.vision_url?`<p class="credit">Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
