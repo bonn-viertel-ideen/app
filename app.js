@@ -183,7 +183,11 @@ async function initMap(){
   const geo=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},fitBoundsOptions:{maxZoom:16},trackUserLocation:false});
   MAP.addControl(geo,'bottom-right');
   geo.on('error',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
-  MAP.on('click',e=>{$('results').hidden=true;hidePcard();
+  MAP.on('click',e=>{$('results').hidden=true;
+    // Antippen eines Pins: Auf dem Handy schluckt die Karte das Tippen auf Marker, deshalb hier über das Karten-Ereignis erkennen
+    const t=e.originalEvent&&e.originalEvent.target,pe=t&&t.closest&&t.closest('.pin[data-id]');
+    if(pe){const i=IDEAS.find(x=>x.id===pe.dataset.id);if(i){pinCard(i,pe);return}}
+    hidePcard();
     if(MAP.getZoom()<14.5){MAP.flyTo({center:e.lngLat,zoom:16,duration:700});toast('Näher ran. Tipp jetzt genau auf die Stelle.');return}
     setSpot(e.lngLat.lat,e.lngLat.lng,'',false)});
   const geoP=fetch('data/bonn.json').then(r=>r.json()).catch(()=>null);
@@ -199,7 +203,7 @@ function drawAreas(){if(!MAPOK||!MAP.getLayer('ot-fill'))return;
   const on=vf==='alle'?true:['==',['get','b'],vf];
   MAP.setPaintProperty('ot-fill','fill-opacity',vf==='alle'?.1:['case',on,.16,.02]);
   MAP.setPaintProperty('ot-line','line-opacity',vf==='alle'?.8:['case',on,.95,.25])}
-function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.setAttribute('aria-label',i.title);
+function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.dataset.id=i.id;d.setAttribute('aria-label',i.title);
   d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
 let pcOpen=null;
 function hidePcard(){$('pcard').hidden=true;document.querySelectorAll('.pin.on').forEach(x=>x.classList.remove('on'));pcOpen=null}
@@ -210,7 +214,7 @@ $('pc-go').addEventListener('click',()=>{const id=pcOpen;hidePcard();if(id)openI
 $('pc-x').addEventListener('click',hidePcard);
 function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;const el=pinEl(i);
-    el.addEventListener('click',ev=>{ev.stopPropagation();pinCard(i,el)});
+    el.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pinCard(i,el)}});
     pins.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP))})}
 function drawMap(){
   $('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length];
