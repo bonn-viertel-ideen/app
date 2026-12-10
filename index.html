@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261210b">
+<link rel="stylesheet" href="style.css?v=20261210c">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -58,10 +58,14 @@
     </header>
     <main id="main">
       <section class="scr" id="s-karte">
-        <button class="nudge" id="nudge">
-          <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#c6f432"/><path d="M10 15a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6h-5l-6 5v-5a6 6 0 0 1-3-5z" fill="#0b3c46"/><circle cx="16" cy="18" r="1.8" fill="#c6f432"/><circle cx="24" cy="18" r="1.8" fill="#c6f432"/></svg>
-          <span><b id="nudge-q">Was hat dich diese Woche im Viertel genervt?</b><small>Erzähl's dem Begleiter, er macht eine Idee draus.</small></span>
-        </button>
+        <div class="nudgebox">
+          <button class="nudge" id="nudge">
+            <span class="nudge-h"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#c6f432"/><path d="M10 15a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6h-5l-6 5v-5a6 6 0 0 1-3-5z" fill="#0b3c46"/><circle cx="16" cy="18" r="1.8" fill="#c6f432"/><circle cx="24" cy="18" r="1.8" fill="#c6f432"/></svg>Dein Viertel-Begleiter fragt:</span>
+            <b id="nudge-q">Was hat dich diese Woche im Viertel genervt?</b>
+            <span class="nudge-in"><span>Antworten: tippen oder sprechen</span><i class="nudge-mic" id="nudge-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i></span>
+          </button>
+          <button class="nudge-next" id="nudge-next" type="button" aria-label="Andere Frage">↻</button>
+        </div>
         <form class="search" id="search" role="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="q" class="vh">Ort suchen</label>
           <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Ort suchen: Straße, Schule, Laden …">
@@ -69,16 +73,27 @@
         </form>
         <div class="results" id="results" hidden></div>
         <input type="file" id="photo-start" accept="image/*" capture="environment" hidden>
+        <input type="file" id="photo-spot" accept="image/*" capture="environment" hidden>
         <div class="chips" id="vfilter"></div>
         <div class="mapwrap">
           <div class="map" id="map" role="application" aria-label="Karte von Bonn"></div>
           <div class="spot" id="spot" hidden>
             <div class="spot-t"><b id="spot-t"></b><small id="spot-d"></small></div>
-            <button class="btn main" id="spot-go">Hier gestalten</button>
+            <p class="spot-q" id="spot-q">Was soll hier entstehen?</p>
+            <div class="spot-a">
+              <label class="btn main" for="photo-spot" id="spot-photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Foto machen</label>
+              <button class="btn sec" id="spot-go">Ohne Foto gestalten</button>
+            </div>
             <button class="spot-x" id="spot-x" aria-label="Schließen">×</button>
           </div>
+          <div class="pcard" id="pcard" hidden>
+            <img id="pc-img" alt="">
+            <div class="spot-t"><b id="pc-t"></b><small id="pc-d"></small></div>
+            <button class="btn main" id="pc-go">Ansehen</button>
+            <button class="spot-x" id="pc-x" aria-label="Schließen">×</button>
+          </div>
         </div>
-        <p class="legend"><span class="lgp"></span>Idee aus der Nachbarschaft <span class="lgp ex"></span>Beispielidee</p>
+        <p class="legend"><span class="lgp"></span>Idee aus der Nachbarschaft <span class="lgp ex"></span>Beispielidee · Tipp auf einen Pin</p>
         <p class="note" id="map-note"></p>
       </section>
 
@@ -200,7 +215,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261210b"></script>
-<script src="app.js?v=20261210b"></script>
+<script src="config.js?v=20261210c"></script>
+<script src="app.js?v=20261210c"></script>
 </body>
 </html>

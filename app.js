@@ -183,7 +183,9 @@ async function initMap(){
   const geo=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},fitBoundsOptions:{maxZoom:16},trackUserLocation:false});
   MAP.addControl(geo,'bottom-right');
   geo.on('error',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
-  MAP.on('click',e=>{$('results').hidden=true;setSpot(e.lngLat.lat,e.lngLat.lng,'',false)});
+  MAP.on('click',e=>{$('results').hidden=true;hidePcard();
+    if(MAP.getZoom()<14.5){MAP.flyTo({center:e.lngLat,zoom:16,duration:700});toast('Näher ran. Tipp jetzt genau auf die Stelle.');return}
+    setSpot(e.lngLat.lat,e.lngLat.lng,'',false)});
   const geoP=fetch('data/bonn.json').then(r=>r.json()).catch(()=>null);
   MAP.on('load',async()=>{GEO=await geoP;
     // Wasser und Parks dezent an die App-Farben anpassen
@@ -197,30 +199,39 @@ function drawAreas(){if(!MAPOK||!MAP.getLayer('ot-fill'))return;
   const on=vf==='alle'?true:['==',['get','b'],vf];
   MAP.setPaintProperty('ot-fill','fill-opacity',vf==='alle'?.1:['case',on,.16,.02]);
   MAP.setPaintProperty('ot-line','line-opacity',vf==='alle'?.8:['case',on,.95,.25])}
-function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'');d.setAttribute('aria-label',i.title);
-  d.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
+function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.setAttribute('aria-label',i.title);
+  d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
+let pcOpen=null;
+function hidePcard(){$('pcard').hidden=true;document.querySelectorAll('.pin.on').forEach(x=>x.classList.remove('on'));pcOpen=null}
+function pinCard(i,el){hidePcard();clearSpot();pcOpen=i.id;el.classList.add('on');const l=loc(i);
+  $('pc-img').hidden=!i.vision_url;if(i.vision_url)$('pc-img').src=i.vision_url;
+  $('pc-t').textContent=i.title;$('pc-d').textContent=`${l.o}${i.example?' · Beispiel':''}${i.ratings?` · ${(+i.stars).toFixed(1)} ★`:''}`;$('pcard').hidden=false}
+$('pc-go').addEventListener('click',()=>{const id=pcOpen;hidePcard();if(id)openIdea(id)});
+$('pc-x').addEventListener('click',hidePcard);
 function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;const el=pinEl(i);
-    const pop=new maplibregl.Popup({offset:18,closeButton:false,maxWidth:'240px'}).setHTML(`<b>${esc(i.title)}</b><br><small>${esc(l.o)}${i.example?' · Beispiel':''}</small><br><button class="btn main sm" data-open="${esc(i.id)}">Ansehen</button>`);
-    pop.on('open',()=>{const b=pop.getElement().querySelector('[data-open]');if(b)b.addEventListener('click',ev=>{ev.stopPropagation();pop.remove();openIdea(b.dataset.open)})});
-    el.addEventListener('click',ev=>ev.stopPropagation());
-    pins.push(new maplibregl.Marker({element:el}).setLngLat([l.lng,l.lat]).setPopup(pop).addTo(MAP))})}
+    el.addEventListener('click',ev=>{ev.stopPropagation();pinCard(i,el)});
+    pins.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP))})}
 function drawMap(){
   $('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length];
-  $('map-note').textContent=pending?'Wo soll dein Entwurf hin? Such den Ort oder tipp auf die Karte.':pendingPhoto?'Wo hast du das Foto gemacht? Such den Ort oder tipp auf die Karte.':'Such einen Ort, mach ein Foto oder tipp auf die Karte. Die Glühbirnen sind Ideen.';
+  $('map-note').textContent=pending?'Wo soll dein Entwurf hin? Such den Ort oder tipp auf die Karte.':pendingPhoto?'Wo hast du das Foto gemacht? Such den Ort oder tipp auf die Karte.':'Such einen Ort, mach ein Foto oder tipp auf die Karte. Die Pins sind Ideen aus Bonn.';
   $('vfilter').innerHTML=[['alle','Ganz Bonn'],...Object.keys(BZ).map(k=>[k,BZN[k]])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${esc(k)}">${k!=='alle'?`<i style="background:${BZ[k]}"></i>`:''}${n}</button>`).join('');
   if(!MAP)initMap();else{setTimeout(()=>MAP.resize(),60);drawAreas();drawPins()}}
 $('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vf=b.dataset.v;drawMap();
   if(MAPOK&&GEO){const fs=GEO.features.filter(f=>vf==='alle'||f.properties.b===vf);MAP.fitBounds(bboxOf(fs),{padding:16,duration:700})}});
-$('nudge').addEventListener('click',()=>{chatSeed=NUDGES[nudgeI%NUDGES.length];show('begleiter')});
+$('nudge').addEventListener('click',e=>{chatSeed=NUDGES[nudgeI%NUDGES.length];const m=!!e.target.closest('#nudge-mic');show('begleiter');
+  if(m&&SR)setTimeout(()=>$('say-mic').click(),350)});
+$('nudge-next').addEventListener('click',()=>{nudgeI++;$('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length]});
 // Ort festlegen: durch Suche, Foto mit Standort oder Tippen auf die Karte. Zeigt eine kleine Karte unten statt eines großen Fensters.
 function setSpot(lat,lng,name,fly){const w=whereIs(lat,lng);
   if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return false}
   newSpot={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w,name:name||''};
-  if(MAPOK){if(tapMarker)tapMarker.remove();const te=document.createElement('div');te.className='pin new';te.innerHTML='<span>+</span>';tapMarker=new maplibregl.Marker({element:te}).setLngLat([lng,lat]).addTo(MAP);
+  if(MAPOK){if(tapMarker)tapMarker.remove();const te=document.createElement('div');te.className='pin new';te.innerHTML='<span>+</span>';tapMarker=new maplibregl.Marker({element:te,anchor:'bottom'}).setLngLat([lng,lat]).addTo(MAP);
     if(fly)MAP.flyTo({center:[lng,lat],zoom:Math.max(MAP.getZoom(),16.5),duration:800})}
   $('spot-t').textContent=name||`Ort in ${w.o}`;$('spot-d').textContent=`${w.o} · ${BZN[w.b]}`;
-  $('spot-go').textContent=pending?'Entwurf hier':'Hier gestalten';$('spot').hidden=false;
+  hidePcard();$('spot-photo').hidden=!!(pending||pendingPhoto);
+  $('spot-q').textContent=pending?'Soll dein Entwurf hierhin?':pendingPhoto?'Hast du das Foto hier gemacht?':'Was soll hier entstehen? Am besten mit Foto, dann zeigt dir die KI, wie es aussehen könnte.';
+  $('spot-go').textContent=pending?'Entwurf hier ablegen':pendingPhoto?'Ja, hier':'Ohne Foto gestalten';$('spot-go').className='btn '+(pending||pendingPhoto?'main':'sec');$('spot').hidden=false;
   if(!name)reverse(lat,lng).then(n=>{if(n&&newSpot&&newSpot.lat===+lat.toFixed(5)){newSpot.name=n;$('spot-t').textContent=n}});
   return true}
 function clearSpot(){$('spot').hidden=true;if(tapMarker){tapMarker.remove();tapMarker=null}}
@@ -235,6 +246,8 @@ function startDraft(photo){if(!newSpot)return;
   if(photo){toast('Foto ist drin. Jetzt die KI-Vision ausprobieren!');if(LIVE)setTimeout(()=>$('t-ai').click(),500)}
   else toast('Mach ein Foto vom Ort oder setz Sticker')}
 $('spot-go').addEventListener('click',()=>{const p=pendingPhoto;pendingPhoto=null;startDraft(p||null)});
+$('photo-spot').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!newSpot)return;
+  try{const ph=await loadPhoto(f);startDraft(ph)}catch(err){toast('Das Foto konnte nicht geladen werden')}});
 /* Ortssuche über Photon (OpenStreetMap-Daten), beschränkt auf Bonn */
 const BBOX='7.02,50.63,7.22,50.78';
 let qT=null,qN=0;
@@ -417,13 +430,16 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
    Nutzt die Spracherkennung des Browsers (Safari: Apple, Chrome: Google). Kein zusätzlicher Dienst nötig. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let recOn=null;
+function voiceFallback(input){const t=$('toast');t.textContent='Die Spracheingabe klappt in diesem Browser nicht. Tipp ins Textfeld und nutz das Mikrofon-Symbol deiner Tastatur.';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),5000);try{input.focus()}catch(_){}}
 function listen(btn,input,{onDone,append}={}){
   if(recOn){recOn.stop();return}
   const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
   const base=append&&input.value.trim()?input.value.trim()+' ':'';let finalTxt='';
   r.onresult=e=>{let interim='';for(let k=e.resultIndex;k<e.results.length;k++){const t=e.results[k][0].transcript;if(e.results[k].isFinal)finalTxt+=t;else interim+=t}
     input.value=(base+finalTxt+interim).slice(0,+input.maxLength>0?+input.maxLength:500)};
-  r.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Bitte erlaub den Zugriff aufs Mikrofon':e.error==='no-speech'?'Ich habe nichts gehört. Nochmal?':'Spracheingabe hat nicht geklappt')};
+  let ok=false;r.onstart=()=>{ok=true};r.onaudiostart=()=>{ok=true};
+  setTimeout(()=>{if(!ok&&recOn===r){try{r.abort()}catch(_){};recOn=null;btn.classList.remove('rec');voiceFallback(input)}},3000);
+  r.onerror=e=>{if(e.error==='no-speech')toast('Ich habe nichts gehört. Nochmal?');else if(e.error==='not-allowed')toast('Bitte erlaub der Seite den Zugriff aufs Mikrofon (Einstellungen deines Browsers).');else if(e.error!=='aborted')voiceFallback(input)};
   r.onend=()=>{recOn=null;btn.classList.remove('rec');btn.setAttribute('aria-label','Sprechen');if(onDone&&finalTxt.trim())onDone()};
   try{r.start();recOn=r;btn.classList.add('rec');btn.setAttribute('aria-label','Aufnahme stoppen');if(navigator.vibrate)navigator.vibrate(15)}catch(e){toast('Spracheingabe nicht verfügbar')}}
 if(SR){
@@ -434,7 +450,7 @@ if(SR){
 }else{$('say-in').placeholder='Schreib los oder nutz das Mikrofon deiner Tastatur …'}
 
 /* ================= KI-Begleiter ================= */
-let chat=[],chatSeed=null,busy=false,chips=[],started=false;
+let chat=[],chatSeed=null,busy=false,chips=[],started=false,chatPlace=null;
 function startChat(){
   if(!started){started=true;chat=[{role:'assistant',content:'Hi! Ich bin dein Viertel-Begleiter. Erzähl mir, was dich in deinem Viertel in Bonn nervt oder was du dir wünschst. Tipp einfach aufs Mikrofon und sprich los. Wir machen zusammen eine Idee draus.'}];chips=STARTERS}
   drawChat();
@@ -445,17 +461,30 @@ function drawChat(){
     if(m.idea){const pr={title:m.idea.title,bg:'platz',items:spread(m.idea.stickers)};
       return `<div class="msg bot">${esc(m.content)}</div><div class="prop"><div class="mini">${mini(pr,'p'+k)}</div><h3>${esc(m.idea.title)}</h3><div class="tags">${m.idea.needs.map(n=>`<span>${esc(n)}</span>`).join('')}</div><button class="btn main" data-take="${k}" style="width:100%">Ort wählen und weiterbauen</button></div>`}
     return `<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.content)}</div>`}).join('')+(busy?'<div class="msg bot typing">Ich überlege …</div>':'');
-  $('cchips').innerHTML=busy?'':chips.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('cchips').innerHTML=busy?'':(!chatPlace&&navigator.geolocation?'<button class="chip loc" data-loc="1">📍 Ich bin gerade unterwegs</button>':'')+chips.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   requestAnimationFrame(()=>{$('main').scrollTop=$('main').scrollHeight})}
 async function say(text){text=text.trim();if(!text||busy)return;chat.push({role:'user',content:text.slice(0,500)});busy=true;chips=[];drawChat();
-  try{const r=await api.chat(chat.map(m=>({role:m.role,content:m.content})));
+  try{const msgs=chat.map(m=>({role:m.role,content:m.content}));
+    if(chatPlace){const k=msgs.findIndex(m=>m.role==='user');if(k>=0)msgs[k]={role:'user',content:`(Ich bin gerade in Bonn-${chatPlace.o}${chatPlace.name?', bei '+chatPlace.name:''}.) `+msgs[k].content}}
+    const r=await api.chat(msgs);
     chat.push({role:'assistant',content:r.reply,idea:r.idea&&r.idea.stickers&&r.idea.stickers.length?{title:r.idea.title||'Meine Idee',needs:(r.idea.needs||[]).filter(n=>NEEDS.includes(n)),stickers:r.idea.stickers.filter(t=>STN[t]).slice(0,8)}:null});
     chips=(r.chips||[]).slice(0,4)}
   catch(e){chat.push({role:'assistant',content:'Ich bin gerade nicht erreichbar. Du kannst aber direkt auf der Karte einen Ort wählen und loslegen.'});chips=[]}
   finally{busy=false;drawChat()}}
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value;$('say-in').value='';say(v)});
-$('cchips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)say(b.dataset.c)});
-$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');toast('Wo soll deine Idee hin? Such den Ort oder tipp auf die Karte')});
+$('cchips').addEventListener('click',e=>{if(e.target.closest('[data-loc]'))return locate();const b=e.target.closest('[data-c]');if(b)say(b.dataset.c)});
+async function locate(){
+  if(!GEO){try{GEO=await (await fetch('data/bonn.json')).json()}catch(_){}}
+  toast('Einen Moment, ich schaue, wo du bist …');
+  navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude,w=whereIs(lat,lng);
+    if(!w){toast('Du bist gerade nicht in Bonn. Erzähl mir einfach von einem Ort.');return}
+    chatPlace={lat,lng,...w,name:''};const n=await reverse(lat,lng);if(n)chatPlace.name=n;
+    chat.push({role:'assistant',content:`Du bist gerade in ${w.o}${n?', bei '+n:''} unterwegs. Schau dich kurz um: Was fällt dir hier auf? Was fehlt, was nervt, was ist schön?`});
+    chips=['Zu wenig Grün','Kein Platz zum Sitzen','Der Weg ist unsicher','Hier ist es eigentlich schön'];drawChat()},
+  ()=>toast('Ohne Standort geht es auch: Erzähl mir einfach, wo du bist.'),{enableHighAccuracy:true,timeout:10000})}
+$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');
+  if(chatPlace){const cp=chatPlace;setTimeout(()=>{if(setSpot(cp.lat,cp.lng,cp.name||'',true))toast('Dein Standort ist schon gewählt. Passt der Ort?')},500)}
+  else toast('Wo soll deine Idee hin? Such den Ort oder tipp auf die Karte')});
 
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
@@ -464,7 +493,7 @@ async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.incl
   const g=$('gomap');if(g)g.addEventListener('click',()=>show('karte'))}
 
 /* ================= Start ================= */
-setInterval(()=>{nudgeI++;if(cur==='karte')$('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length]},6000);
+nudgeI=Math.floor(Math.random()*NUDGES.length);
 function route(){const h=location.hash.slice(1);
   if(h.startsWith('idee-'))return openIdea(h.slice(5));
   if(['ideen','begleiter','meine','karte'].includes(h)){if(h!==cur)show(h);return}
