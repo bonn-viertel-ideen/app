@@ -176,3 +176,4 @@ a{color:var(--pri)}
 .flag{font-size:13px;color:var(--mute);padding:6px 0;text-decoration:underline}
 .cform{display:grid;gap:8px;margin-top:10px}
 .links{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+@media(max-width:899px){.nfbadge nav.tabs{padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}.nfbadge .toast{bottom:150px}}

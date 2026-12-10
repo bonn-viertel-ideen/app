@@ -17,7 +17,8 @@ const STN=Object.fromEntries(ST);
 const NEEDS=['Schatten','Grün','Treffpunkt','Spielen','Sicherheit','Ruhe','Sitzplätze','Kultur'];
 const WHO=['Kinder','Familien','Jugendliche','Ältere','Alle'];
 const GOAL=25;
-const STEPS=[['Veröffentlicht','Die Idee ist auf der Karte.'],['Bewertungen sammeln',`Ab ${GOAL} Bewertungen geht es weiter.`],['Im Ideenheft','Übergabe an die Bezirksvertretung.'],['Antwort der Stadt','Was passiert mit der Idee?']];
+const STEPS=[['Veröffentlicht','Die Idee ist auf der Karte und für alle sichtbar.'],['Unterstützung sammeln',`Mit ${GOAL} Bewertungen wird sie zur beliebten Idee.`],['Beliebte Idee','Wir bündeln beliebte Ideen. Ziel ist, sie künftig gemeinsam mit der Stadt anzuschauen.']];
+const stepOf=i=>Math.min(i.status||0,STEPS.length-1);
 const NUDGES=['Was hat dich diese Woche im Viertel genervt?','Wo wartest du ungern auf den Bus?','Wo fehlt dir ein Platz zum Sitzen?','Wo stellst du dir einen neuen Spielplatz vor?','Welche Ecke ist dir zu grau?','Wo würdest du gern mal draußen feiern?'];
 const STARTERS=['Der Bürgersteig nervt','Die Bushaltestelle ist öde','Hier fehlt ein Spielplatz','Zu wenig Grün','Ich hab einen Traum …'];
 const REASONS=['Beleidigend','Persönliche Daten','Spam oder Werbung','Gehört nicht hierher'];
@@ -42,7 +43,7 @@ const s=(t,x,y,k=1,f=false)=>({t,x,y,k,f});
 const day=864e5,now=Date.now();
 const DEMO={ideas:[
  {id:'e1',place_id:'k1',title:'Schattiger Treffpunkt mit Trinkbrunnen',needs:['Schatten','Treffpunkt'],who:['Familien','Ältere'],body:'Im Sommer ist der Platz eine Hitzeinsel. Mit Bäumen und Wasser würden hier mehr Leute bleiben.',status:2,answer:null,stars:4.6,ratings:31,comments:2,created_at:now-24*day,items:[s('baum',48,176),s('segel',196,176),s('bank',150,226),s('brunnen',246,214),s('baum',318,182,1,true),s('leute',110,250)]},
- {id:'e2',place_id:'d3',title:'Fahrradbügel statt Falschparker',needs:['Sicherheit'],who:['Kinder','Jugendliche'],body:'',status:3,answer:'Beispiel-Antwort: Die Verwaltung prüft den Standort.',stars:4.2,ratings:42,comments:1,created_at:now-61*day,items:[s('rad',90,224),s('rad',170,226),s('rad',250,228),s('baum',326,190)]},
+ {id:'e2',place_id:'d3',title:'Fahrradbügel statt Falschparker',needs:['Sicherheit'],who:['Kinder','Jugendliche'],body:'',status:2,answer:null,stars:4.2,ratings:42,comments:1,created_at:now-61*day,items:[s('rad',90,224),s('rad',170,226),s('rad',250,228),s('baum',326,190)]},
  {id:'e3',place_id:'f1',title:'Kleine Bühne für Sommerabende',needs:['Kultur','Treffpunkt'],who:['Alle'],body:'',status:1,answer:null,stars:4.8,ratings:24,comments:0,created_at:now-9*day,items:[s('buehne',180,184),s('lampe',70,200),s('lampe',292,200,1,true),s('cafe',110,246),s('leute',240,252)]},
  {id:'e4',place_id:'d1',title:'Kletter- und Matschecke',needs:['Spielen','Grün'],who:['Kinder'],body:'',status:1,answer:null,stars:4.1,ratings:18,comments:0,created_at:now-5*day,items:[s('schaukel',90,190),s('rutsche',230,196),s('beet',300,240),s('leute',160,250)]},
  {id:'e5',place_id:'k2',title:'Gemeinschaftsgarten auf der Brache',needs:['Grün','Treffpunkt'],who:['Alle'],body:'',status:0,answer:null,stars:3.9,ratings:12,comments:0,created_at:now-2*day,items:[s('beet',90,214),s('beet',190,222),s('beet',282,210),s('bank',150,252),s('baum',40,180)]},
@@ -150,7 +151,9 @@ function closeSheets(){['sheet','info','rep'].forEach(i=>$(i).classList.remove('
 $('sh-x').addEventListener('click',closeSheets);$('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);
 $('infobtn').addEventListener('click',()=>{closeSheets();$('info').classList.add('on')});
 let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
-if(!LIVE)$('pill').hidden=false;
+$('pill').textContent=LIVE?'Beta':'Demo';$('pill').hidden=false;
+/* Netlify blendet im kostenlosen Tarif unten rechts ein Logo ein: Platz darunter freihalten, damit die Navigation bedienbar bleibt */
+if(document.querySelector('script[data-nf-variant="public"]'))document.body.classList.add('nfbadge');
 
 async function loadIdeas(){try{IDEAS=await api.ideas()}catch(e){toast('Ideen konnten nicht geladen werden');IDEAS=IDEAS||[]}return IDEAS}
 
@@ -258,12 +261,12 @@ function card(i){const p=place(i.place_id),v=V[p.v];
   return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}</div><h3>${esc(i.title)}</h3>
   <div class="meta"><span class="vt" style="background:${v.c}">${v.n}</span><span>${esc(p.n)}</span><span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
-  <span class="tags" style="margin:0 0 0 auto"><span>${esc(STEPS[i.status||0][0])}</span></span></div></article>`}
+  <span class="tags" style="margin:0 0 0 auto"><span>${esc(STEPS[stepOf(i)][0])}</span></span></div></article>`}
 async function drawFeed(){
   await loadIdeas();const all=IDEAS;
   const score={};for(const k in V)score[k]=0;all.forEach(i=>score[place(i.place_id).v]+=i.ratings||0);const mx=Math.max(...Object.values(score),1);
   $('duel').innerHTML=Object.entries(V).sort((a,b)=>score[b[0]]-score[a[0]]).map(([k,v])=>`<div class="bar"><span>${v.n}</span><span class="tr"><b style="width:${score[k]/mx*100}%;background:${v.c}"></b></span><em>${score[k]}</em></div>`).join('')+'<p class="note" style="margin-top:4px">Bewertungen pro Viertel</p>';
-  $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu'],['fast','Fast im Ideenheft']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('');
+  $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu'],['fast','Fast beliebt']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('');
   let l=all.slice();
   if(sortBy==='beliebt')l.sort((a,b)=>(b.stars*Math.min(b.ratings,10))-(a.stars*Math.min(a.ratings,10))||b.ratings-a.ratings);
   else if(sortBy==='neu')l.sort((a,b)=>b.created_at-a.created_at);
@@ -278,14 +281,14 @@ async function openIdea(id){openId=id;if(!IDEAS.some(i=>i.id===id))await loadIde
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
   show('idee');renderDetail(i);loadComments(id)}
 function renderDetail(i){const p=place(i.place_id),v=V[p.v],mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
-  const tl=STEPS.map((x,k)=>`<li class="${k<=st?'done':''}">${x[0]}<small>${k===3&&i.answer?esc(i.answer):x[1]}</small></li>`).join('');
+  const tl=STEPS.map((x,k)=>`<li class="${k<=stepOf(i)?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung<small>${esc(i.answer)}</small></li>`:'');
   $('detail').innerHTML=`<div class="dt"><div class="big">${mini(i,'d'+i.id,me.photos[i.id])}</div>
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${v.c}">${v.n}</span><span>${esc(p.n)}</span><span>· ${ago(i.created_at)}</span></div>
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
   <div class="tags" style="margin:0 0 6px">${(i.needs||[]).map(n=>`<span>${esc(n)}</span>`).join('')}${(i.who||[]).map(n=>`<span>für ${esc(n)}</span>`).join('')}</div>
   <div class="box"><h3>${own?'So kommt deine Idee an':'Wie findest du die Idee?'}</h3>
    ${own?'':`<div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${n<=mine?'on':''}" aria-label="${n} ${n===1?'Stern':'Sterne'}"><svg viewBox="0 0 24 24"><use href="#star"/></svg></button>`).join('')}</div>`}
-   <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zum Ideenheft</span></div>
+   <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button></div>
   <div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
