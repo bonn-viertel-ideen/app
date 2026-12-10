@@ -150,48 +150,55 @@ if(document.querySelector('script[data-nf-variant="public"]'))document.body.clas
 
 async function loadIdeas(){try{IDEAS=await api.ideas()}catch(e){toast('Ideen konnten nicht geladen werden');IDEAS=IDEAS||[]}return IDEAS}
 
-/* ================= Karte (OpenStreetMap-Daten, Kacheln von CARTO) ================= */
-let MAP=null,GEO=null,ideaLayer=null,areaLayer=null,tapMarker=null,meMarker=null,nudgeI=0,newSpot=null,newBg='platz';
+/* ================= Karte (MapLibre, Kartendaten OpenStreetMap über OpenFreeMap) ================= */
+let MAP=null,GEO=null,MAPOK=false,pins=[],tapMarker=null,nudgeI=0,newSpot=null,newBg='platz';
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 function inRing([x,y],r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi||1e-12)+xi)c=!c}return c}
 function whereIs(lat,lng){if(!GEO)return null;for(const f of GEO.features)for(const poly of f.geometry.coordinates)if(inRing([lng,lat],poly[0]))return {o:f.properties.n,b:f.properties.b};return null}
+const bzColor=['match',['get','b'],...Object.entries(BZ).flat(),'#2ec4b6'];
+function bboxOf(fs){let w=180,s=90,e=-180,n=-90;fs.forEach(f=>f.geometry.coordinates.forEach(p=>p[0].forEach(([x,y])=>{w=Math.min(w,x);e=Math.max(e,x);s=Math.min(s,y);n=Math.max(n,y)})));return [[w,s],[e,n]]}
 async function initMap(){
-  if(MAP||!window.L)return;
-  MAP=L.map('map',{zoomControl:false,attributionControl:true,minZoom:11,maxZoom:18,maxBounds:[[50.58,6.95],[50.83,7.29]]}).setView([50.715,7.11],12);
-  L.control.zoom({position:'bottomright'}).addTo(MAP);
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?'dark_all':'light_all'}/{z}/{x}/{y}{r}.png`,{subdomains:'abcd',maxZoom:19,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(MAP);
-  const Loc=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','locbtn');L.DomEvent.disableClickPropagation(b);b.type='button';b.setAttribute('aria-label','Wo bin ich?');
-    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
-    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);MAP.locate({setView:true,maxZoom:16})});return b}});
-  new Loc({position:'bottomright'}).addTo(MAP);
-  MAP.on('locationfound',e=>{if(meMarker)meMarker.remove();meMarker=L.circleMarker(e.latlng,{radius:7,color:'#fff',weight:3,fillColor:'#2b8fff',fillOpacity:1}).addTo(MAP)});
-  MAP.on('locationerror',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
-  MAP.on('click',e=>pickSpot(e.latlng.lat,e.latlng.lng));
-  // Leaflet hält Klicks in Popups zurück, deshalb den Ansehen-Knopf direkt verbinden
-  MAP.on('popupopen',e=>{const b=e.popup.getElement().querySelector('[data-open]');if(b)b.addEventListener('click',()=>openIdea(b.dataset.open))});
-  try{GEO=await (await fetch('data/bonn.json')).json()}catch(e){GEO=null}
-  drawAreas();drawPins()}
-function drawAreas(){if(!MAP||!GEO)return;if(areaLayer)areaLayer.remove();
-  areaLayer=L.geoJSON(GEO,{interactive:false,style:f=>{const on=vf==='alle'||vf===f.properties.b;return {color:BZ[f.properties.b],weight:on?1.4:.6,opacity:on?.9:.3,fillColor:BZ[f.properties.b],fillOpacity:on?.12:.03}}}).addTo(MAP)}
-function pinIcon(i){const ex=i.example,n=i.ratings||0;
-  return L.divIcon({className:'pin'+(ex?' ex':''),iconSize:[30,30],iconAnchor:[15,15],html:`<span>${ex?'':n?Math.round(i.stars):'+'}</span>`})}
-function drawPins(){if(!MAP)return;if(ideaLayer)ideaLayer.remove();ideaLayer=L.layerGroup().addTo(MAP);
-  IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;
-    L.marker([l.lat,l.lng],{icon:pinIcon(i),title:i.title,keyboard:true}).addTo(ideaLayer)
-     .bindPopup(`<b>${esc(i.title)}</b><br><small>${esc(l.o)}${i.example?' · Beispiel':''}</small><br><button class="btn main sm" data-open="${esc(i.id)}">Ansehen</button>`,{closeButton:false})})}
+  if(MAP||!window.maplibregl)return;
+  MAP=new maplibregl.Map({container:'map',style:`https://tiles.openfreemap.org/styles/${dark?'dark':'liberty'}`,center:[7.11,50.715],zoom:11.2,minZoom:10,maxZoom:19,
+    maxBounds:[[6.9,50.56],[7.34,50.86]],attributionControl:{compact:true},cooperativeGestures:false,dragRotate:true,pitchWithRotate:true});
+  MAP.addControl(new maplibregl.NavigationControl({showCompass:true,visualizePitch:true}),'bottom-right');
+  const geo=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},fitBoundsOptions:{maxZoom:16},trackUserLocation:false});
+  MAP.addControl(geo,'bottom-right');
+  geo.on('error',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
+  MAP.on('click',e=>pickSpot(e.lngLat.lat,e.lngLat.lng));
+  const geoP=fetch('data/bonn.json').then(r=>r.json()).catch(()=>null);
+  MAP.on('load',async()=>{GEO=await geoP;
+    // Wasser und Parks dezent an die App-Farben anpassen
+    try{MAP.setPaintProperty('water','fill-color',dark?'#0e3440':'#a9d6e0');MAP.setPaintProperty('park','fill-color',dark?'#123a2c':'#cfe8c9')}catch(e){}
+    if(GEO){MAP.addSource('ot',{type:'geojson',data:GEO});
+      MAP.addLayer({id:'ot-fill',type:'fill',source:'ot',paint:{'fill-color':bzColor,'fill-opacity':.1}},firstLabel());
+      MAP.addLayer({id:'ot-line',type:'line',source:'ot',paint:{'line-color':bzColor,'line-width':1.3,'line-opacity':.8}},firstLabel())}
+    MAPOK=true;drawAreas();drawPins()})}
+function firstLabel(){const l=MAP.getStyle().layers.find(x=>x.type==='symbol');return l&&l.id}
+function drawAreas(){if(!MAPOK||!MAP.getLayer('ot-fill'))return;
+  const on=vf==='alle'?true:['==',['get','b'],vf];
+  MAP.setPaintProperty('ot-fill','fill-opacity',vf==='alle'?.1:['case',on,.16,.02]);
+  MAP.setPaintProperty('ot-line','line-opacity',vf==='alle'?.8:['case',on,.95,.25])}
+function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'');d.setAttribute('aria-label',i.title);
+  d.innerHTML=`<span>${i.example?'':i.ratings?Math.round(i.stars):'+'}</span>`;return d}
+function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
+  IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;const el=pinEl(i);
+    const pop=new maplibregl.Popup({offset:18,closeButton:false,maxWidth:'240px'}).setHTML(`<b>${esc(i.title)}</b><br><small>${esc(l.o)}${i.example?' · Beispiel':''}</small><br><button class="btn main sm" data-open="${esc(i.id)}">Ansehen</button>`);
+    pop.on('open',()=>{const b=pop.getElement().querySelector('[data-open]');if(b)b.addEventListener('click',ev=>{ev.stopPropagation();pop.remove();openIdea(b.dataset.open)})});
+    el.addEventListener('click',ev=>ev.stopPropagation());
+    pins.push(new maplibregl.Marker({element:el}).setLngLat([l.lng,l.lat]).setPopup(pop).addTo(MAP))})}
 function drawMap(){
   $('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length];
   $('map-note').textContent=pending?'Tipp auf die Karte: Wo soll dein Entwurf vom Begleiter hin?':'Tipp auf einen Ort, um ihn zu gestalten, oder auf einen Punkt, um eine Idee zu sehen.';
   $('vfilter').innerHTML=[['alle','Ganz Bonn'],...Object.keys(BZ).map(k=>[k,BZN[k]])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${esc(k)}">${k!=='alle'?`<i style="background:${BZ[k]}"></i>`:''}${n}</button>`).join('');
-  if(!MAP)initMap();else{setTimeout(()=>MAP.invalidateSize(),60);drawAreas();drawPins()}}
+  if(!MAP)initMap();else{setTimeout(()=>MAP.resize(),60);drawAreas();drawPins()}}
 $('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vf=b.dataset.v;drawMap();
-  if(MAP&&GEO){const fs=GEO.features.filter(f=>vf==='alle'||f.properties.b===vf);MAP.flyToBounds(L.geoJSON({type:'FeatureCollection',features:fs}).getBounds(),{padding:[10,10],duration:.6})}});
+  if(MAPOK&&GEO){const fs=GEO.features.filter(f=>vf==='alle'||f.properties.b===vf);MAP.fitBounds(bboxOf(fs),{padding:16,duration:700})}});
 $('nudge').addEventListener('click',()=>{chatSeed=NUDGES[nudgeI%NUDGES.length];show('begleiter')});
 function pickSpot(lat,lng){const w=whereIs(lat,lng);
   if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return}
   newSpot={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w};
-  if(tapMarker)tapMarker.remove();tapMarker=L.marker([lat,lng],{icon:L.divIcon({className:'pin new',iconSize:[30,30],iconAnchor:[15,15],html:'<span>+</span>'})}).addTo(MAP);
+  if(tapMarker)tapMarker.remove();const te=document.createElement('div');te.className='pin new';te.innerHTML='<span>+</span>';tapMarker=new maplibregl.Marker({element:te}).setLngLat([lng,lat]).addTo(MAP);
   const near=IDEAS.filter(i=>{const l=loc(i);return Math.abs(l.lat-lat)<.003&&Math.abs(l.lng-lng)<.0045}).length;
   $('sh-t').textContent=`Neuer Ort in ${w.o}`;
   $('sh-d').textContent=`${BZN[w.b]}${w.b==='Bonn'?'':' (Stadtbezirk)'} · ${near?near+(near===1?' Idee':' Ideen')+' in der Nähe':'Hier gibt es noch keine Idee'}`;

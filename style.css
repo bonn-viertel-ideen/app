@@ -50,19 +50,17 @@ nav.tabs .plus svg{width:28px;height:28px}
 .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chip.on{background:var(--on);color:#fff}
 .map{position:relative;isolation:isolate;z-index:0;border-radius:18px;overflow:hidden;background:#eaf1f0;border:1px solid var(--line);height:max(340px,calc(100dvh - 380px))}
-.leaflet-container{font:inherit;background:light-dark(#eaf1f0,#0b1a1e)}
-.leaflet-popup-content-wrapper{border-radius:14px}
-.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.35}
-.leaflet-popup-content .btn.sm{min-height:36px;padding:6px 14px;margin-top:8px;font-size:14px;width:100%}
-.pin{display:grid!important;place-items:center;border-radius:50%;background:#0b3c46;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.maplibregl-map{font:inherit}
+.maplibregl-popup-content{border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.35;color:#0d1f24}
+.maplibregl-popup-content .btn.sm{min-height:36px;padding:6px 14px;margin-top:8px;font-size:14px;width:100%}
+.maplibregl-ctrl-group button{width:34px;height:34px}
+.pin{width:30px;height:30px;padding:0;cursor:pointer;display:grid;place-items:center;border-radius:50%;background:#0b3c46;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .pin span{color:#c6f432;font-weight:800;font-size:13px}
 .pin.ex{background:#fff;border:2px dashed #0e6470}
 .pin.ex span{color:#0e6470}
 .pin.new{background:#c6f432;border-color:#0b3c46;animation:pop .35s ease-out}
 .pin.new span{color:#0b3c46;font-size:18px}
 @keyframes pop{from{transform:scale(.3)}}
-.locbtn{width:34px;height:34px;display:grid;place-items:center;background:#fff;color:#0b3c46;border:2px solid rgba(0,0,0,.2);border-radius:8px;cursor:pointer}
-.locbtn svg{width:20px;height:20px}
 .ex{background:var(--neon);color:#0b3c46;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:800}
 .exh{margin:22px 0 4px}
 .tags .cat{background:var(--deep);color:#fff}

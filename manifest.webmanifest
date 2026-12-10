@@ -3,7 +3,7 @@
   "short_name": "Viertel",
   "description": "Ideen für Kessenich, Dottendorf und Friesdorf gestalten, teilen und unterstützen.",
   "lang": "de",
-  "start_url": "/#karte",
+  "start_url": "./#karte",
   "display": "standalone",
   "background_color": "#0b3c46",
   "theme_color": "#0b3c46",
