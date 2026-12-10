@@ -147,11 +147,20 @@ function show(n,opt={}){
   const h=n==='idee'?'idee-'+openId:n;
   if(['karte','ideen','begleiter','meine','idee'].includes(n)&&location.hash!=='#'+h)history.replaceState(null,'','#'+h)}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
-  if(g==='neu'){pending=null;show('karte');toast('Wähle einen Ort für deine Idee')}else show(g)});
+  if(g==='neu'){pending=null;openSheet('start')}else show(g)});
 $('back').addEventListener('click',()=>show(cur==='why'?'bau':cur==='bau'?'karte':prev));
-function closeSheets(){['sheet','info','rep','aisheet'].forEach(i=>$(i).classList.remove('on'))}
-$('sh-x').addEventListener('click',closeSheets);$('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);
-$('infobtn').addEventListener('click',()=>{closeSheets();$('info').classList.add('on')});
+const SHEETS=['start','info','rep','aisheet'];
+function closeSheets(){SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
+function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
+$('scrim').addEventListener('click',closeSheets);
+// Nach unten wischen schließt ein Fenster, wie in einer App
+SHEETS.forEach(id=>{const s=$(id);const z=document.createElement('div');z.className='grabzone';s.prepend(z);let y0=null,dy=0;
+  z.addEventListener('pointerdown',e=>{y0=e.clientY;dy=0;s.style.transition='none';try{z.setPointerCapture(e.pointerId)}catch(err){}});
+  z.addEventListener('pointermove',e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);s.style.transform=`translateY(${dy}px)`});
+  const end=()=>{if(y0==null)return;s.style.transition='';y0=null;if(dy>70)closeSheets();else s.style.transform='';dy=0};
+  z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)});
+$('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);
+$('infobtn').addEventListener('click',()=>openSheet('info'));
 let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 $('pill').textContent=LIVE?'Beta':'Demo';$('pill').hidden=false;
 /* Netlify blendet im kostenlosen Tarif unten rechts ein Logo ein: Platz darunter freihalten, damit die Navigation bedienbar bleibt */
@@ -174,7 +183,7 @@ async function initMap(){
   const geo=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},fitBoundsOptions:{maxZoom:16},trackUserLocation:false});
   MAP.addControl(geo,'bottom-right');
   geo.on('error',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
-  MAP.on('click',e=>pickSpot(e.lngLat.lat,e.lngLat.lng));
+  MAP.on('click',e=>{$('results').hidden=true;setSpot(e.lngLat.lat,e.lngLat.lng,'',false)});
   const geoP=fetch('data/bonn.json').then(r=>r.json()).catch(()=>null);
   MAP.on('load',async()=>{GEO=await geoP;
     // Wasser und Parks dezent an die App-Farben anpassen
@@ -189,7 +198,7 @@ function drawAreas(){if(!MAPOK||!MAP.getLayer('ot-fill'))return;
   MAP.setPaintProperty('ot-fill','fill-opacity',vf==='alle'?.1:['case',on,.16,.02]);
   MAP.setPaintProperty('ot-line','line-opacity',vf==='alle'?.8:['case',on,.95,.25])}
 function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'');d.setAttribute('aria-label',i.title);
-  d.innerHTML=`<span>${i.example?'':i.ratings?Math.round(i.stars):'+'}</span>`;return d}
+  d.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
 function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;const el=pinEl(i);
     const pop=new maplibregl.Popup({offset:18,closeButton:false,maxWidth:'240px'}).setHTML(`<b>${esc(i.title)}</b><br><small>${esc(l.o)}${i.example?' · Beispiel':''}</small><br><button class="btn main sm" data-open="${esc(i.id)}">Ansehen</button>`);
@@ -198,57 +207,75 @@ function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
     pins.push(new maplibregl.Marker({element:el}).setLngLat([l.lng,l.lat]).setPopup(pop).addTo(MAP))})}
 function drawMap(){
   $('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length];
-  $('map-note').textContent=pending?'Tipp auf die Karte: Wo soll dein Entwurf vom Begleiter hin?':'Tipp auf einen Ort, um ihn zu gestalten, oder auf einen Punkt, um eine Idee zu sehen.';
+  $('map-note').textContent=pending?'Wo soll dein Entwurf hin? Such den Ort oder tipp auf die Karte.':pendingPhoto?'Wo hast du das Foto gemacht? Such den Ort oder tipp auf die Karte.':'Such einen Ort, mach ein Foto oder tipp auf die Karte. Die Glühbirnen sind Ideen.';
   $('vfilter').innerHTML=[['alle','Ganz Bonn'],...Object.keys(BZ).map(k=>[k,BZN[k]])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${esc(k)}">${k!=='alle'?`<i style="background:${BZ[k]}"></i>`:''}${n}</button>`).join('');
   if(!MAP)initMap();else{setTimeout(()=>MAP.resize(),60);drawAreas();drawPins()}}
 $('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vf=b.dataset.v;drawMap();
   if(MAPOK&&GEO){const fs=GEO.features.filter(f=>vf==='alle'||f.properties.b===vf);MAP.fitBounds(bboxOf(fs),{padding:16,duration:700})}});
 $('nudge').addEventListener('click',()=>{chatSeed=NUDGES[nudgeI%NUDGES.length];show('begleiter')});
-function pickSpot(lat,lng){const w=whereIs(lat,lng);
-  if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return}
-  newSpot={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w};
-  if(tapMarker)tapMarker.remove();const te=document.createElement('div');te.className='pin new';te.innerHTML='<span>+</span>';tapMarker=new maplibregl.Marker({element:te}).setLngLat([lng,lat]).addTo(MAP);
-  const near=IDEAS.filter(i=>{const l=loc(i);return Math.abs(l.lat-lat)<.003&&Math.abs(l.lng-lng)<.0045}).length;
-  $('sh-t').textContent=`Neuer Ort in ${w.o}`;
-  $('sh-d').textContent=`${BZN[w.b]}${w.b==='Bonn'?'':' (Stadtbezirk)'} · ${near?near+(near===1?' Idee':' Ideen')+' in der Nähe':'Hier gibt es noch keine Idee'}`;
-  $('sh-name').value='';newBg='platz';drawBgChips();
-  $('sh-go').textContent=pending?'Entwurf hier bauen':'Hier gestalten';closeSheets();$('sheet').classList.add('on')}
-function drawBgChips(){$('sh-bg').innerHTML=BGS.map(([k,n])=>`<button class="chip${newBg===k?' on':''}" data-bg="${k}">${n}</button>`).join('')}
-$('sh-bg').addEventListener('click',e=>{const b=e.target.closest('[data-bg]');if(b){newBg=b.dataset.bg;drawBgChips()}});
-$('sh-go').addEventListener('click',()=>{if(!newSpot)return;
-  draft={...newSpot,ortsteil:newSpot.o,bezirk:newSpot.b,place_name:$('sh-name').value.trim().slice(0,60),bg:newBg,items:pending?spread(pending.stickers):[],photo:null};
+// Ort festlegen: durch Suche, Foto mit Standort oder Tippen auf die Karte. Zeigt eine kleine Karte unten statt eines großen Fensters.
+function setSpot(lat,lng,name,fly){const w=whereIs(lat,lng);
+  if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return false}
+  newSpot={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w,name:name||''};
+  if(MAPOK){if(tapMarker)tapMarker.remove();const te=document.createElement('div');te.className='pin new';te.innerHTML='<span>+</span>';tapMarker=new maplibregl.Marker({element:te}).setLngLat([lng,lat]).addTo(MAP);
+    if(fly)MAP.flyTo({center:[lng,lat],zoom:Math.max(MAP.getZoom(),16.5),duration:800})}
+  $('spot-t').textContent=name||`Ort in ${w.o}`;$('spot-d').textContent=`${w.o} · ${BZN[w.b]}`;
+  $('spot-go').textContent=pending?'Entwurf hier':'Hier gestalten';$('spot').hidden=false;
+  if(!name)reverse(lat,lng).then(n=>{if(n&&newSpot&&newSpot.lat===+lat.toFixed(5)){newSpot.name=n;$('spot-t').textContent=n}});
+  return true}
+function clearSpot(){$('spot').hidden=true;if(tapMarker){tapMarker.remove();tapMarker=null}}
+$('spot-x').addEventListener('click',()=>{clearSpot();newSpot=null});
+function startDraft(photo){if(!newSpot)return;
+  draft={...newSpot,ortsteil:newSpot.o,bezirk:newSpot.b,place_name:(newSpot.name||'').slice(0,60),bg:'platz',items:pending?spread(pending.stickers):[],photo:photo||null,vision:null,before:null};
   need.clear();who.clear();$('w-title').value='';$('w-text').value='';
   if(pending){$('w-title').value=pending.title.slice(0,60);pending.needs.forEach(n=>need.add(n))}
   $('bau-hint').hidden=!pending;$('bau-hint').textContent=pending?'Dein Entwurf vom Begleiter. Verschieb die Sticker, nimm welche weg oder füg neue hinzu.':'';
-  pending=null;sel=-1;undo=[];cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');$('t-draw').hidden=true;
-  if(tapMarker){tapMarker.remove();tapMarker=null}
-  show('bau');aiUI();if(!draft.items.length)toast('Tippe unten auf einen Sticker oder nimm ein Foto auf')});
-$('sh-x').addEventListener('click',()=>{if(tapMarker){tapMarker.remove();tapMarker=null}});
-
-/* ================= Baukasten ================= */
-$('tray').innerHTML=ST.map(([k,n])=>`<button data-t="${k}"><svg viewBox="-40 -76 80 84" aria-hidden="true"><use href="#s-${k}"/></svg>${n}</button>`).join('');
-const stage=$('stage');
-function drawStage(){if(!draft)return;stage.innerHTML=sceneSVG(draft,{sel,cmp,key:'ed',photo:draft.photo});
-  $('seltools').classList.toggle('on',sel>=0);if(sel>=0)$('selname').textContent=STN[draft.items[sel].t];$('t-undo').disabled=!undo.length}
-const snap=()=>{undo.push(JSON.stringify(draft.items));if(undo.length>40)undo.shift()};
-$('tray').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||draft.items.length>=30)return;snap();
-  draft.items.push(s(b.dataset.t,60+Math.random()*240,170+Math.random()*80,1,Math.random()<.3));sel=draft.items.length-1;drawStage()});
-$('t-undo').addEventListener('click',()=>{if(!undo.length)return;draft.items=JSON.parse(undo.pop());sel=-1;drawStage()});
-$('t-dice').addEventListener('click',()=>{snap();const pool=ST.map(x=>x[0]).filter(k=>k!=='buehne');const n=4+Math.floor(Math.random()*3);
-  draft.items=Array.from({length:n},(_,i)=>s(pool[Math.floor(Math.random()*pool.length)],30+i*(300/(n-1))+(Math.random()*20-10),160+Math.random()*100,1,Math.random()<.4));sel=-1;drawStage();toast('Wie wär’s damit?')});
-$('t-cmp').addEventListener('click',()=>{cmp=cmp==null?180:null;$('cmpr').value=180;$('cmp').classList.toggle('on',cmp!=null);$('t-cmp').classList.toggle('on',cmp!=null);sel=-1;drawStage()});
-$('cmpr').addEventListener('input',e=>{cmp=+e.target.value;drawStage()});
-$('photo').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();
+  pending=null;sel=-1;undo=[];cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');$('t-draw').hidden=!photo;
+  clearSpot();show('bau');aiUI();drawBg();
+  if(photo){toast('Foto ist drin. Jetzt die KI-Vision ausprobieren!');if(LIVE)setTimeout(()=>$('t-ai').click(),500)}
+  else toast('Mach ein Foto vom Ort oder setz Sticker')}
+$('spot-go').addEventListener('click',()=>{const p=pendingPhoto;pendingPhoto=null;startDraft(p||null)});
+/* Ortssuche über Photon (OpenStreetMap-Daten), beschränkt auf Bonn */
+const BBOX='7.02,50.63,7.22,50.78';
+let qT=null,qN=0;
+const label=p=>{const st=[p.street,p.housenumber].filter(Boolean).join(' ');return {t:p.name||st||p.district||'Ort',d:[p.name?st:'',p.district||p.locality||p.city].filter(Boolean).join(' · ')}};
+$('q').addEventListener('input',()=>{clearTimeout(qT);const q=$('q').value.trim();if(q.length<3){$('results').hidden=true;return}qT=setTimeout(()=>search(q),300)});
+$('search').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q.length>=2)search(q)});
+async function search(q){const n=++qN;
+  try{const r=await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${BBOX}&limit=6&lang=de`)).json();if(n!==qN)return;
+    const fs=(r.features||[]).filter(f=>whereIs(f.geometry.coordinates[1],f.geometry.coordinates[0]));
+    $('results').innerHTML=fs.length?fs.map((f,k)=>{const l=label(f.properties);return `<button data-k="${k}"><b>${esc(l.t)}</b><small>${esc(l.d)}</small></button>`}).join(''):'<p class="note" style="padding:10px 14px;margin:0">Nichts in Bonn gefunden. Versuch es mit Straße und Hausnummer.</p>';
+    $('results').hidden=false;$('results').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=fs[+b.dataset.k];const l=label(f.properties);
+      $('results').hidden=true;$('q').value=l.t;$('q').blur();setSpot(f.geometry.coordinates[1],f.geometry.coordinates[0],l.t,true)}}
+  catch(e){toast('Suche gerade nicht erreichbar')}}
+async function reverse(lat,lng){try{const r=await (await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=de`)).json();const p=(r.features||[])[0];if(!p)return '';const l=label(p.properties);return l.t}catch(e){return ''}}
+/* Start über Plus: Foto, Suche oder Karte */
+$('st-search').addEventListener('click',()=>{closeSheets();show('karte');setTimeout(()=>$('q').focus(),250)});
+$('st-map').addEventListener('click',()=>{closeSheets();show('karte');toast('Tipp auf die Stelle, um die es geht')});
+let pendingPhoto=null;
+$('photo-start').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;closeSheets();
+  let photo;try{photo=await loadPhoto(f)}catch(err){toast('Das Foto ließ sich nicht laden');return}
+  toast('Ich suche, wo du gerade bist …');
+  const pos=await new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res(p.coords),()=>res(null),{enableHighAccuracy:true,timeout:9000,maximumAge:60000})});
+  if(pos&&whereIs(pos.latitude,pos.longitude)){show('karte');setSpot(pos.latitude,pos.longitude,'',true);pendingPhoto=null;startDraft(photo)}
+  else{pendingPhoto=photo;show('karte');toast('Wo ist das? Such den Ort oder tipp auf die Karte');setTimeout(()=>$('q').focus(),300)}});
+/* Umgebung für die gezeichnete Szene (nur ohne Foto) */
+function drawBg(){$('bgchips').innerHTML=draft&&!draft.photo?'<span class="note" style="margin:0 4px 0 0">Umgebung:</span>'+BGS.map(([k,n])=>`<button class="chip${draft.bg===k?' on':''}" data-bg="${k}">${n}</button>`).join(''):''}
+$('bgchips').addEventListener('click',e=>{const b=e.target.closest('[data-bg]');if(b){draft.bg=b.dataset.bg;drawBg();drawStage()}});
+function loadPhoto(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{// mittig auf 4:3 zuschneiden, damit Foto, Bühne und KI-Bild zusammenpassen
     const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
-    c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,1024,768);
-    try{draft.photo=c.toDataURL('image/jpeg',.8)}catch(err){draft.photo=url}draft.vision=null;draft.before=null;$('t-draw').hidden=false;aiUI();drawStage();toast(LIVE?'Dein Foto ist die Bühne. Probier mal die KI-Vision!':'Dein Foto ist die Bühne')};
-  im.onerror=()=>toast('Das Foto ließ sich nicht laden');im.src=url;e.target.value=''});
-$('t-draw').addEventListener('click',()=>{draft.photo=null;draft.vision=null;draft.before=null;$('t-draw').hidden=true;aiUI();drawStage()});
+    c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,1024,768);URL.revokeObjectURL(url);
+    try{res(c.toDataURL('image/jpeg',.8))}catch(err){rej(err)}};
+  im.onerror=rej;im.src=url})}
+$('photo').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{draft.photo=await loadPhoto(f)}catch(err){toast('Das Foto ließ sich nicht laden');return}
+  draft.vision=null;draft.before=null;$('t-draw').hidden=false;aiUI();drawBg();drawStage();toast(LIVE?'Dein Foto ist die Bühne. Probier mal die KI-Vision!':'Dein Foto ist die Bühne')});
+$('t-draw').addEventListener('click',()=>{draft.photo=null;draft.vision=null;draft.before=null;$('t-draw').hidden=true;aiUI();drawBg();drawStage()});
 /* KI-Vision: Foto + Wunsch → realistisches Bild (Funktion foto-ki bei Supabase) */
 function aiUI(){const has=!!(draft&&draft.photo);$('t-ai').hidden=!(LIVE&&has);$('t-ai-t').textContent=draft&&draft.vision?'Nochmal anders':'KI-Vision: So könnte es aussehen';
   $('t-unvis').hidden=!(draft&&draft.vision);$('tray').style.display=draft&&draft.vision?'none':'';$('seltools').classList.remove('on')}
-$('t-ai').addEventListener('click',()=>{if(!$('ai-wish').value.trim()&&draft.items.length)$('ai-wish').value=[...new Set(draft.items.map(t=>STN[t.t]))].join(', ');closeSheets();$('aisheet').classList.add('on')});
+$('t-ai').addEventListener('click',()=>{if(!$('ai-wish').value.trim()&&draft.items.length)$('ai-wish').value=[...new Set(draft.items.map(t=>STN[t.t]))].join(', ');openSheet('aisheet')});
 $('ai-x').addEventListener('click',closeSheets);
 $('t-unvis').addEventListener('click',()=>{draft.vision=null;cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');aiUI();drawStage()});
 const WAITS=['Die KI malt …','Bäume werden gepflanzt …','Bänke werden aufgestellt …','Noch ein bisschen Grün …','Gleich fertig …'];
@@ -378,7 +405,7 @@ async function loadComments(id){let l=[];try{l=await api.comments(id)}catch(e){$
 let repTarget=null,repReason=null;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-flag]');if(!b)return;const [kind,id]=b.dataset.flag.split(':');
   if(me.reported.includes(kind+':'+id)){toast('Hast du schon gemeldet, danke!');return}
-  repTarget={kind,id};repReason=null;drawReasons();closeSheets();$('rep').classList.add('on')});
+  repTarget={kind,id};repReason=null;drawReasons();openSheet('rep')});
 function drawReasons(){$('rep-r').innerHTML=REASONS.map(r=>`<button class="chip${repReason===r?' on':''}" data-rr="${r}">${r}</button>`).join('')}
 $('rep-r').addEventListener('click',e=>{const b=e.target.closest('[data-rr]');if(b){repReason=b.dataset.rr;drawReasons()}});
 $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReason){toast('Wähl einen Grund');return}
@@ -427,7 +454,7 @@ async function say(text){text=text.trim();if(!text||busy)return;chat.push({role:
   finally{busy=false;drawChat()}}
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value;$('say-in').value='';say(v)});
 $('cchips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)say(b.dataset.c)});
-$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');toast('Tipp auf der Karte, wo deine Idee hin soll')});
+$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');toast('Wo soll deine Idee hin? Such den Ort oder tipp auf die Karte')});
 
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
