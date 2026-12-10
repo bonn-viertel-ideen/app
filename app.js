@@ -436,6 +436,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let recOn=null;
 function voiceFallback(input){const t=$('toast');t.textContent='Die Spracheingabe klappt in diesem Browser nicht. Tipp ins Textfeld und nutz das Mikrofon-Symbol deiner Tastatur.';t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),5000);try{input.focus()}catch(_){}}
 function listen(btn,input,{onDone,append}={}){
+  if(!window.isSecureContext){toast('Das Mikrofon geht nur über eine sichere Verbindung (https). Die richten wir gerade ein.');return}
   if(recOn){recOn.stop();return}
   const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
   const base=append&&input.value.trim()?input.value.trim()+' ':'';let finalTxt='';
@@ -478,6 +479,7 @@ async function say(text){text=text.trim();if(!text||busy)return;chat.push({role:
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value;$('say-in').value='';say(v)});
 $('cchips').addEventListener('click',e=>{if(e.target.closest('[data-loc]'))return locate();const b=e.target.closest('[data-c]');if(b)say(b.dataset.c)});
 async function locate(){
+  if(!window.isSecureContext){toast('Der Standort geht nur über eine sichere Verbindung (https). Die richten wir gerade ein.');return}
   if(!GEO){try{GEO=await (await fetch('data/bonn.json')).json()}catch(_){}}
   toast('Einen Moment, ich schaue, wo du bist …');
   navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude,w=whereIs(lat,lng);
@@ -485,7 +487,7 @@ async function locate(){
     chatPlace={lat,lng,...w,name:''};const n=await reverse(lat,lng);if(n)chatPlace.name=n;
     chat.push({role:'assistant',content:`Du bist gerade in ${w.o}${n?', bei '+n:''} unterwegs. Schau dich kurz um: Was fällt dir hier auf? Was fehlt, was nervt, was ist schön?`});
     chips=['Zu wenig Grün','Kein Platz zum Sitzen','Der Weg ist unsicher','Hier ist es eigentlich schön'];drawChat()},
-  ()=>toast('Ohne Standort geht es auch: Erzähl mir einfach, wo du bist.'),{enableHighAccuracy:true,timeout:10000})}
+  err=>toast(err&&err.code===1?'Der Standort ist für diese Seite gesperrt. Erlaube ihn in den Einstellungen deines Browsers (beim iPhone: Einstellungen → Datenschutz → Ortungsdienste → Safari-Websites).':'Ich konnte deinen Standort gerade nicht bestimmen. Erzähl mir einfach, wo du bist.'),{enableHighAccuracy:true,timeout:10000})}
 $('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');
   if(chatPlace){const cp=chatPlace;setTimeout(()=>{if(setSpot(cp.lat,cp.lng,cp.name||'',true))toast('Dein Standort ist schon gewählt. Passt der Ort?')},500)}
   else toast('Wo soll deine Idee hin? Such den Ort oder tipp auf die Karte')});
