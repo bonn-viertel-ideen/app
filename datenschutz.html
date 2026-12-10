@@ -2,7 +2,7 @@
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:24px 16px;color:#1d1f24}h1{font-size:28px}h2{font-size:19px;margin-top:28px}.todo{background:#fff3bf;padding:0 4px}</style></head><body>
 <p><a href="./">← Zur App</a></p>
 <h1>Datenschutzerklärung</h1>
-<p><b>ENTWURF – vor Veröffentlichung prüfen lassen. Keine Rechtsberatung.</b></p>
+<p>Stand: Dezember 2026. „Bau dir dein Viertel“ ist ein privates, nicht-kommerzielles Bürgerprojekt in der Beta-Phase.</p>
 <h2>1. Verantwortlich</h2>
 <p><span class="todo">Vorname Nachname, Anschrift, E-Mail</span> (siehe <a href="impressum.html">Impressum</a>).</p>
 <h2>2. Was wir verarbeiten</h2>
@@ -14,23 +14,26 @@
 <li><b>Fotos für die KI-Vision</b>, nur wenn du sie nutzt: Dein Foto und das erzeugte KI-Bild werden bei Supabase gespeichert und sind über eine nicht erratbare Adresse abrufbar. Wenn du die Idee veröffentlichst, sind beide öffentlich sichtbar. Dein Wunsch-Text wird an Anthropic und das Foto an Black Forest Labs (EU-Server) zur Bildbearbeitung übermittelt. Bitte fotografiere keine Personen und keine Autokennzeichen.</li>
 <li><b>Spracheingabe</b> nur, wenn du aufs Mikrofon tippst: Die Umwandlung in Text übernimmt die Spracherkennung deines Browsers bzw. Betriebssystems (z. B. Apple oder Google). Wir erhalten nur den fertigen Text.</li>
 <li><b>Dein Standort</b> nur, wenn du auf „Wo bin ich?“ tippst und es erlaubst. Er wird nur auf deinem Gerät genutzt, um die Karte zu verschieben, und nicht gespeichert.</li>
-<li><b>Server-Protokolle</b> der Hoster (z. B. IP-Adresse, Zeitpunkt) zur sicheren Auslieferung.</li>
+<li><b>Server-Protokolle</b> der Dienstleister (z. B. IP-Adresse, Zeitpunkt, aufgerufene Seite), die beim Aufruf technisch anfallen und der sicheren Auslieferung dienen. Wir selbst werten sie nicht aus und setzen keine Tracking- oder Werbe-Cookies ein.</li>
 </ul>
 <p>Bitte schreib keine Namen, Adressen oder anderen persönlichen Daten Dritter in Ideen, Kommentare oder den Chat.</p>
 <h2>3. Rechtsgrundlage</h2>
-<p>Art. 6 Abs. 1 lit. a DSGVO (deine Entscheidung, etwas zu veröffentlichen) und lit. f DSGVO (berechtigtes Interesse am sicheren Betrieb und an der Moderation). <span class="todo">prüfen</span></p>
+<p>Art. 6 Abs. 1 lit. a DSGVO (deine Entscheidung, etwas zu veröffentlichen) und lit. f DSGVO (berechtigtes Interesse am sicheren Betrieb und an der Moderation).</p>
 <h2>4. Dienstleister</h2>
+<p>Für den Betrieb nutzen wir folgende Dienste. Soweit Daten dabei in die USA gelangen, geschieht das auf Grundlage des EU-US Data Privacy Framework bzw. von EU-Standardvertragsklauseln.</p>
 <ul>
-<li><b>Netlify</b> (Auslieferung der Website), <span class="todo">Sitz/Drittlandtransfer und Auftragsverarbeitungsvertrag prüfen</span></li>
-<li><b>Supabase</b> (Datenbank, Serverstandort Frankfurt), <span class="todo">AVV abschließen</span></li>
-<li><b>OpenFreeMap</b> (Kartendaten), Kartendaten © OpenStreetMap-Mitwirkende. Beim Anzeigen der Karte lädt dein Browser Kartendaten von OpenFreeMap, dabei wird deine IP-Adresse übermittelt. <span class="todo">Sitz/Drittlandtransfer prüfen</span></li>
-<li><b>Google Maps</b> nur, wenn du bei einer Idee auf „In Google Maps“ tippst. Dann öffnet sich Google Maps und es gelten die Datenschutzbestimmungen von Google.</li>
-<li><b>Photon von komoot</b> (Ortssuche mit OpenStreetMap-Daten): Wenn du einen Ort suchst oder auf die Karte tippst, gehen dein Suchbegriff bzw. die Koordinaten und deine IP-Adresse an komoot. <span class="todo">Sitz und Bedingungen prüfen</span></li>
-<li><b>Black Forest Labs</b> (KI-Bildbearbeitung, Freiburg, EU-Server), <span class="todo">AVV und Aufbewahrung prüfen</span></li>
-<li><b>Anthropic</b> (KI-Begleiter), <span class="todo">Sitz/Drittlandtransfer, AVV und Aufbewahrung prüfen</span></li>
+<li><b>GitHub Pages</b> (GitHub, Inc., USA): liefert die App aus. Dabei wird deine IP-Adresse verarbeitet.</li>
+<li><b>Netlify</b> (Netlify, Inc., USA): leitet die frühere Adresse bau-dir-dein-viertel.netlify.app auf die App weiter.</li>
+<li><b>Supabase</b> (Supabase, Inc., USA; Server in Frankfurt am Main): Datenbank, Speicher für Fotos und Server-Funktionen. Mit Supabase besteht ein Vertrag zur Auftragsverarbeitung.</li>
+<li><b>Anthropic</b> (Anthropic PBC, USA): beantwortet die Nachrichten im KI-Begleiter und formuliert deinen Wunsch für die KI-Vision. Anthropic verwendet diese Daten nach seinen kommerziellen Bedingungen nicht zum Training seiner Modelle und löscht sie nach kurzer Zeit.</li>
+<li><b>Black Forest Labs</b>: bearbeitet bei der KI-Vision dein Foto über Server in der EU.</li>
+<li><b>OpenFreeMap</b>: liefert die Kartenbilder. Kartendaten © OpenStreetMap-Mitwirkende. Beim Anzeigen der Karte wird deine IP-Adresse übermittelt.</li>
+<li><b>Photon von komoot</b> (komoot GmbH, Potsdam): Ortssuche. Wenn du einen Ort suchst oder auf die Karte tippst, gehen dein Suchbegriff bzw. die Koordinaten und deine IP-Adresse an komoot.</li>
+<li><b>Google Maps</b> nur, wenn du bei einer Idee auf „In Google Maps“ tippst. Dann öffnet sich Google Maps, und es gelten die Datenschutzbestimmungen von Google.</li>
+<li><b>Wikimedia Commons</b>: Die Fotos der Beispielideen stammen von dort; sie werden aus unserem eigenen Speicher geladen.</li>
 </ul>
 <h2>5. Speicherdauer</h2>
-<p>Veröffentlichte Beiträge bleiben bis zum Ende des Projekts oder bis zur Löschung auf Anfrage. <span class="todo">konkretisieren</span></p>
+<p>Veröffentlichte Ideen, Kommentare und Bewertungen bleiben gespeichert, solange das Projekt läuft, oder bis du ihre Löschung verlangst. Fotos und KI-Bilder, die nicht zu einer veröffentlichten Idee gehören, löschen wir spätestens nach 90 Tagen. Zählerdaten zur Begrenzung der KI-Nutzung (zufällige Gerätekennung, Zeitpunkt) löschen wir ebenfalls nach spätestens 90 Tagen. Endet das Projekt, löschen wir alle Daten.</p>
 <h2>6. Deine Rechte</h2>
 <p>Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Beschwerde bei einer Aufsichtsbehörde (in NRW: LDI NRW). Schreib uns an <span class="todo">kontakt@…</span>, wenn ein Beitrag gelöscht werden soll.</p>
 </body></html>
