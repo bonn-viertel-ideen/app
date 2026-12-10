@@ -69,7 +69,8 @@
 
       <section class="scr" id="s-bau">
         <p class="hint" id="bau-hint" hidden></p>
-        <div class="stage" id="stagebox"><svg id="stage" viewBox="0 0 360 270" aria-label="Gestaltungsfläche"></svg></div>
+        <div class="stage" id="stagebox"><svg id="stage" viewBox="0 0 360 270" aria-label="Gestaltungsfläche"></svg><div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span></div></div>
+        <button class="btn ai" id="t-ai" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span id="t-ai-t">KI-Vision: So könnte es aussehen</span></button>
         <div class="cmp" id="cmp"><input type="range" id="cmpr" min="0" max="360" value="180" aria-label="Vorher und Nachher vergleichen"><div><span>Nachher</span><span>Vorher</span></div></div>
         <div class="tools">
           <button class="tool" id="t-undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 7H4V2M4 7a9 9 0 1 1-1 7"/></svg>Rückgängig</button>
@@ -78,6 +79,7 @@
           <label class="tool" for="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Eigenes Foto</label>
           <input type="file" id="photo" accept="image/*" hidden>
           <button class="tool" id="t-draw" hidden>Zeichnung</button>
+          <button class="tool" id="t-unvis" hidden>Sticker statt KI</button>
         </div>
         <div class="seltools" id="seltools">
           <span id="selname">Sticker</span>
@@ -92,7 +94,7 @@
 
       <section class="scr" id="s-why">
         <div class="mini" id="whyprev"></div>
-        <p class="note" id="why-photo" hidden>Dein Foto bleibt auf deinem Handy. Geteilt wird die gezeichnete Version.</p>
+        <p class="note" id="why-photo" hidden></p>
         <label class="f" for="w-title">Wie heißt deine Idee?</label>
         <input class="t" id="w-title" maxlength="60" placeholder="zum Beispiel: Schattiger Treffpunkt">
         <label class="f">Was fehlt dir hier?</label>
@@ -160,6 +162,15 @@
       <p class="note">Etwas ist kaputt? Das geht am schnellsten über den Mängelmelder der Stadt Bonn: anliegen.bonn.de</p>
       <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
+    </div>
+    <div class="sheet" id="aisheet" role="dialog" aria-labelledby="ai-t">
+      <div class="grab"></div>
+      <h3 id="ai-t">Was wünschst du dir hier?</h3>
+      <p class="lead">Beschreib in deinen Worten, wie der Ort aussehen soll. Die KI verwandelt dein Foto.</p>
+      <div class="lblrow"><label class="f" for="ai-wish">Dein Wunsch</label><button type="button" class="micsm" id="ai-mic" aria-label="Einsprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
+      <textarea id="ai-wish" maxlength="400" placeholder="Zum Beispiel: Bäume, eine lange Holzbank und ein Trinkbrunnen, weniger Asphalt"></textarea>
+      <p class="note">Bitte keine Personen oder Autokennzeichen auf dem Foto. Foto und KI-Bild werden gespeichert und mit deiner Idee veröffentlicht. Höchstens 6 Bilder pro Tag.</p>
+      <div class="row"><button class="btn sec" id="ai-x">Abbrechen</button><button class="btn main" id="ai-go">Bild erzeugen</button></div>
     </div>
     <div class="sheet" id="rep" role="dialog" aria-labelledby="rep-t">
       <div class="grab"></div>

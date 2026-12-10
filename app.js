@@ -57,7 +57,7 @@ const api={
     if(!EXAMPLES.length){try{EXAMPLES=(await (await fetch('data/beispiele.json')).json()).map((e,k)=>({...e,example:true,status:0,answer:null,created_at:Date.now()-(k+3)*day}))}catch(e){}}
     return [...me.demo.ideas,...EXAMPLES].map(i=>({...i,...demoStats(i)}))},
   async add(idea){
-    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:idea.items,lat:idea.lat,lng:idea.lng,ortsteil:idea.ortsteil,bezirk:idea.bezirk,place_name:idea.place_name||null,bg:idea.bg,category:idea.category,device:me.device})});
+    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:idea.items,lat:idea.lat,lng:idea.lng,ortsteil:idea.ortsteil,bezirk:idea.bezirk,place_name:idea.place_name||null,bg:idea.bg,category:idea.category,photo_url:idea.photo_url,vision_url:idea.vision_url,device:me.device})});
     me.demo.ideas.unshift({...idea,example:false,status:0,answer:null,stars:0,ratings:0,comments:0,created_at:Date.now()});save()},
   async comments(id){
     if(LIVE)return (await rest(`comments_public?idea_id=eq.${encodeURIComponent(id)}&order=created_at.asc`)).map(c=>({...c,created_at:Date.parse(c.created_at)}));
@@ -67,6 +67,9 @@ const api={
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
   async rate(id,stars){if(LIVE)return rest('rpc/rate_idea',{method:'POST',body:JSON.stringify({p_idea:id,p_device:me.device,p_stars:stars})})},
   async report(kind,id,reason){if(LIVE)return rest('rpc/report_item',{method:'POST',body:JSON.stringify({p_kind:kind,p_target:id,p_device:me.device,p_reason:reason})})},
+  async vision(p){
+    const r=await fetch(`${U}/functions/v1/foto-ki`,{method:'POST',headers:H(),body:JSON.stringify({...p,device:me.device})});
+    const j=await r.json().catch(()=>null);if(!r.ok||!j||!j.after)throw new Error(j&&j.error||'Die Foto-KI ist gerade nicht erreichbar');return j},
   async chat(messages){
     if(!LIVE)return demoChat(messages);
     const r=await fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({messages})});
@@ -110,13 +113,19 @@ function backdrop(bg,seed,photo){
   else{o+=`<rect y="${HZ}" width="360" height="74" fill="url(#pf)"/><rect y="${HZ+74}" width="360" height="5" fill="#b0a898"/><rect y="${HZ+79}" width="360" height="61" fill="#5c5f66"/>`;for(let dx=10;dx<360;dx+=44)o+=`<rect x="${dx}" y="${HZ+107}" width="24" height="4" fill="#fff" opacity=".85"/>`}
   return o}
 const okItem=t=>t&&STN[t.t]&&isFinite(t.x)&&isFinite(t.y);
+const imgT=h=>`<image href="${esc(h)}" x="0" y="0" width="360" height="270" preserveAspectRatio="xMidYMid slice"/>`;
+const handle=(x,k)=>`<path d="M${x} 0V270" stroke="#fff" stroke-width="3"/><circle cx="${x}" cy="135" r="13" fill="#fff"/><path d="M${x-5} 130l-4 5 4 5M${x+5} 130l4 5-4 5" stroke="#0b3c46" stroke-width="2" fill="none"/>`;
 function sceneSVG(idea,o={}){
+  const vis=idea.vision||idea.vision_url;
+  if(vis){const bef=idea.before||idea.photo_url||o.photo;
+    if(o.cmp!=null&&bef)return imgT(bef)+`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${imgT(vis)}</g>`+handle(o.cmp);
+    return imgT(vis)}
   const items=(idea.items||[]).filter(okItem);
   const it=items.map((t,i)=>({...t,i})).sort((a,b)=>a.y-b.y);
   const stk=it.map(t=>{const d=depth(t.y)*(+t.k||1);return `<g data-i="${t.i}" transform="translate(${(+t.x).toFixed(1)} ${(+t.y).toFixed(1)}) scale(${(t.f?-d:d).toFixed(3)} ${d.toFixed(3)})" style="cursor:grab">${o.sel===t.i?'<ellipse rx="40" ry="9" fill="none" stroke="#0b3c46" stroke-width="2.5" stroke-dasharray="5 4"/>':''}<use href="#s-${t.t}"/></g>`}).join('');
   const l=idea.lat!=null||idea.place_id?loc(idea):{lat:50.73,lng:7.1,bg:idea.bg||'platz'};
   let out=backdrop(idea.bg||l.bg,seedOf(l),o.photo);
-  if(o.cmp!=null)out+=`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${stk}</g><path d="M${o.cmp} 0V270" stroke="#fff" stroke-width="3"/><circle cx="${o.cmp}" cy="135" r="13" fill="#fff"/><path d="M${o.cmp-5} 130l-4 5 4 5M${o.cmp+5} 130l4 5-4 5" stroke="#0b3c46" stroke-width="2" fill="none"/>`;
+  if(o.cmp!=null)out+=`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${stk}</g>`+handle(o.cmp);
   else out+=stk;
   return out}
 const mini=(idea,key,photo)=>`<svg viewBox="0 0 360 270" role="img" aria-label="${esc(idea.title||'Idee')}">${sceneSVG(idea,{key,photo})}</svg>`;
@@ -140,7 +149,7 @@ function show(n,opt={}){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='neu'){pending=null;show('karte');toast('Wähle einen Ort für deine Idee')}else show(g)});
 $('back').addEventListener('click',()=>show(cur==='why'?'bau':cur==='bau'?'karte':prev));
-function closeSheets(){['sheet','info','rep'].forEach(i=>$(i).classList.remove('on'))}
+function closeSheets(){['sheet','info','rep','aisheet'].forEach(i=>$(i).classList.remove('on'))}
 $('sh-x').addEventListener('click',closeSheets);$('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);
 $('infobtn').addEventListener('click',()=>{closeSheets();$('info').classList.add('on')});
 let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
@@ -213,7 +222,7 @@ $('sh-go').addEventListener('click',()=>{if(!newSpot)return;
   $('bau-hint').hidden=!pending;$('bau-hint').textContent=pending?'Dein Entwurf vom Begleiter. Verschieb die Sticker, nimm welche weg oder füg neue hinzu.':'';
   pending=null;sel=-1;undo=[];cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');$('t-draw').hidden=true;
   if(tapMarker){tapMarker.remove();tapMarker=null}
-  show('bau');if(!draft.items.length)toast('Tippe unten auf einen Sticker')});
+  show('bau');aiUI();if(!draft.items.length)toast('Tippe unten auf einen Sticker oder nimm ein Foto auf')});
 $('sh-x').addEventListener('click',()=>{if(tapMarker){tapMarker.remove();tapMarker=null}});
 
 /* ================= Baukasten ================= */
@@ -230,13 +239,30 @@ $('t-dice').addEventListener('click',()=>{snap();const pool=ST.map(x=>x[0]).filt
 $('t-cmp').addEventListener('click',()=>{cmp=cmp==null?180:null;$('cmpr').value=180;$('cmp').classList.toggle('on',cmp!=null);$('t-cmp').classList.toggle('on',cmp!=null);sel=-1;drawStage()});
 $('cmpr').addEventListener('input',e=>{cmp=+e.target.value;drawStage()});
 $('photo').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();
-  im.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,720/im.width);c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    try{draft.photo=c.toDataURL('image/jpeg',.72)}catch(err){draft.photo=url}$('t-draw').hidden=false;drawStage();toast('Dein Foto ist die Bühne')};
+  im.onload=()=>{// mittig auf 4:3 zuschneiden, damit Foto, Bühne und KI-Bild zusammenpassen
+    const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
+    c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,1024,768);
+    try{draft.photo=c.toDataURL('image/jpeg',.8)}catch(err){draft.photo=url}draft.vision=null;draft.before=null;$('t-draw').hidden=false;aiUI();drawStage();toast(LIVE?'Dein Foto ist die Bühne. Probier mal die KI-Vision!':'Dein Foto ist die Bühne')};
   im.onerror=()=>toast('Das Foto ließ sich nicht laden');im.src=url;e.target.value=''});
-$('t-draw').addEventListener('click',()=>{draft.photo=null;$('t-draw').hidden=true;drawStage()});
+$('t-draw').addEventListener('click',()=>{draft.photo=null;draft.vision=null;draft.before=null;$('t-draw').hidden=true;aiUI();drawStage()});
+/* KI-Vision: Foto + Wunsch → realistisches Bild (Funktion foto-ki bei Supabase) */
+function aiUI(){const has=!!(draft&&draft.photo);$('t-ai').hidden=!(LIVE&&has);$('t-ai-t').textContent=draft&&draft.vision?'Nochmal anders':'KI-Vision: So könnte es aussehen';
+  $('t-unvis').hidden=!(draft&&draft.vision);$('tray').style.display=draft&&draft.vision?'none':'';$('seltools').classList.remove('on')}
+$('t-ai').addEventListener('click',()=>{if(!$('ai-wish').value.trim()&&draft.items.length)$('ai-wish').value=[...new Set(draft.items.map(t=>STN[t.t]))].join(', ');closeSheets();$('aisheet').classList.add('on')});
+$('ai-x').addEventListener('click',closeSheets);
+$('t-unvis').addEventListener('click',()=>{draft.vision=null;cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');aiUI();drawStage()});
+const WAITS=['Die KI malt …','Bäume werden gepflanzt …','Bänke werden aufgestellt …','Noch ein bisschen Grün …','Gleich fertig …'];
+let aiBusy=false;
+$('ai-go').addEventListener('click',async()=>{const wish=$('ai-wish').value.trim();if(wish.length<3){toast('Beschreib kurz, was du dir wünschst');return}if(aiBusy)return;
+  closeSheets();aiBusy=true;$('aiwait').hidden=false;let k=0;$('aiwait-t').textContent=WAITS[0];const tick=setInterval(()=>$('aiwait-t').textContent=WAITS[++k%WAITS.length],3500);
+  try{const r=await api.vision({image:draft.before?null:draft.photo,before:draft.before,wish,w:1024,h:768});
+    draft.before=r.before;draft.vision=r.after;draft.wish=wish;sel=-1;cmp=120;$('cmpr').value=120;$('cmp').classList.add('on');$('t-cmp').classList.add('on');
+    aiUI();drawStage();toast('Zieh den Regler: vorher und nachher');if(navigator.vibrate)navigator.vibrate([20,40,20])}
+  catch(e){toast(e.message||'Das hat nicht geklappt')}
+  finally{clearInterval(tick);aiBusy=false;$('aiwait').hidden=true}});
 let drag=null;
 const pt=e=>{const p=stage.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(stage.getScreenCTM().inverse())};
-stage.addEventListener('pointerdown',e=>{if(cmp!=null||!draft)return;const g=e.target.closest('[data-i]');const p=pt(e);
+stage.addEventListener('pointerdown',e=>{if(cmp!=null||!draft||draft.vision)return;const g=e.target.closest('[data-i]');const p=pt(e);
   if(!g){sel=-1;drawStage();return}
   const i=+g.dataset.i;sel=i;snap();drag={i,dx:draft.items[i].x-p.x,dy:draft.items[i].y-p.y,moved:false};
   try{stage.setPointerCapture(e.pointerId)}catch(err){}drawStage();e.preventDefault()});
@@ -253,9 +279,9 @@ document.addEventListener('keydown',e=>{if(cur!=='bau'||sel<0||/INPUT|TEXTAREA/.
   const m={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];
   if(m){e.preventDefault();t.x=Math.max(10,Math.min(350,t.x+m[0]));t.y=Math.max(HZ+8,Math.min(266,t.y+m[1]));drawStage()}
   else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('k-del').click()}});
-$('to-why').addEventListener('click',()=>{if(!draft.items.length){toast('Setz mindestens einen Sticker');return}
+$('to-why').addEventListener('click',()=>{if(!draft.items.length&&!draft.vision){toast('Setz mindestens einen Sticker oder lass die KI ein Bild machen');return}
   cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');sel=-1;
-  $('whyprev').innerHTML=mini(draft,'wp',draft.photo);$('why-photo').hidden=!draft.photo;drawChips();$('w-err').textContent='';show('why')});
+  $('whyprev').innerHTML=mini(draft,'wp',draft.photo);$('why-photo').hidden=!draft.photo;$('why-photo').textContent=draft.vision?'Dein Foto und das KI-Bild werden mit der Idee veröffentlicht.':'Dein Foto bleibt auf deinem Handy. Geteilt wird die gezeichnete Version.';if(draft.vision&&!$('w-text').value)$('w-text').value=(draft.wish||'').slice(0,400);drawChips();$('w-err').textContent='';show('why')});
 
 /* ================= Idee beschreiben & veröffentlichen ================= */
 const need=new Set(),who=new Set();
@@ -268,9 +294,9 @@ $('w-send').addEventListener('click',async()=>{if(sending)return;const title=$('
   if(title.length<3){$('w-err').textContent='Gib deiner Idee noch einen Namen (mindestens 3 Zeichen).';$('w-title').focus();return}
   if(!need.size){$('w-err').textContent='Wähl mindestens eine Sache, die dir fehlt.';return}
   const items=draft.items.map(t=>({t:t.t,x:Math.round(t.x),y:Math.round(t.y),k:+(+t.k).toFixed(2),f:!!t.f}));
-  const idea={id:uid(),lat:draft.lat,lng:draft.lng,ortsteil:draft.ortsteil,bezirk:draft.bezirk,place_name:draft.place_name,bg:draft.bg,category:catOf([...need],items),title,needs:[...need],who:[...who],body:$('w-text').value.trim(),items};
+  const idea={id:uid(),photo_url:draft.vision?draft.before:null,vision_url:draft.vision||null,lat:draft.lat,lng:draft.lng,ortsteil:draft.ortsteil,bezirk:draft.bezirk,place_name:draft.place_name,bg:draft.bg,category:catOf([...need],items),title,needs:[...need],who:[...who],body:$('w-text').value.trim(),items};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
-  try{await api.add(idea);me.mine.unshift(idea.id);if(draft.photo)me.photos[idea.id]=draft.photo;save();
+  try{await api.add(idea);me.mine.unshift(idea.id);if(draft.photo&&!draft.vision)me.photos[idea.id]=draft.photo;save();
     openId=idea.id;$('okprev').innerHTML=mini(idea,'ok',draft.photo);await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
   finally{sending=false;$('w-send').textContent='Idee veröffentlichen'}});
@@ -320,7 +346,8 @@ async function openIdea(id){openId=id;if(!IDEAS.some(i=>i.id===id))await loadIde
   show('idee');renderDetail(i);loadComments(id)}
 function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
   const tl=STEPS.map((x,k)=>`<li class="${k<=stepOf(i)?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung<small>${esc(i.answer)}</small></li>`:'');
-  $('detail').innerHTML=`<div class="dt"><div class="big">${mini(i,'d'+i.id,me.photos[i.id])}</div>
+  $('detail').innerHTML=`<div class="dt"><div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div>
+  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
@@ -337,6 +364,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
    <button class="btn main" id="c-go">Kommentieren</button></form></div>
   ${own?'':`<button class="flag" data-flag="idea:${esc(i.id)}">Diese Idee melden</button>`}</div>`;
   $('d-share').addEventListener('click',()=>share(i));
+  const dv=$('dv');if(dv)dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
     me.rated[i.id]=n;save();try{await api.rate(i.id,n);toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
     await loadIdeas();const fresh=IDEAS.find(x=>x.id===i.id);if(fresh&&cur==='idee'){const y=$('main').scrollTop;renderDetail(fresh);loadComments(i.id);$('main').scrollTop=y}});
@@ -374,6 +402,7 @@ if(SR){
   $('say-mic').hidden=false;$('w-mic').hidden=false;
   $('say-mic').addEventListener('click',()=>listen($('say-mic'),$('say-in'),{onDone:()=>{const v=$('say-in').value;$('say-in').value='';say(v)}}));
   $('w-mic').addEventListener('click',()=>listen($('w-mic'),$('w-text'),{append:true}));
+  $('ai-mic').hidden=false;$('ai-mic').addEventListener('click',()=>listen($('ai-mic'),$('ai-wish'),{append:true}));
 }else{$('say-in').placeholder='Schreib los oder nutz das Mikrofon deiner Tastatur …'}
 
 /* ================= KI-Begleiter ================= */
