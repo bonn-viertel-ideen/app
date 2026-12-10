@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#0b3c46">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Viertel">
-<meta name="description" content="Ideen für Kessenich, Dottendorf und Friesdorf gestalten, teilen und unterstützen.">
+<meta name="description" content="Ideen für dein Viertel in Bonn gestalten, teilen und unterstützen.">
 <title>Bau dir dein Viertel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,7 +37,7 @@
 <div class="wrap">
   <section class="intro">
     <h1>Bau dir dein Viertel</h1>
-    <p>Wie könnte dieser Platz aussehen? Wähle einen Ort in Kessenich, Dottendorf oder Friesdorf, gestalte ihn, teile ihn mit den Nachbarn und sammle Sterne.</p>
+    <p>Wie könnte dieser Platz aussehen? Tipp irgendwo in Bonn auf die Karte, gestalte den Ort, teile ihn mit den Nachbarn und hol Punkte für deinen Ortsteil.</p>
     <ol>
       <li><b>1</b><span>Mit dem Begleiter losspinnen oder direkt einen Ort wählen</span></li>
       <li><b>2</b><span>Mit Stickern gestalten, Vorher und Nachher vergleichen</span></li>
@@ -62,7 +63,7 @@
           <span><b id="nudge-q">Was hat dich diese Woche im Viertel genervt?</b><small>Erzähl's dem Begleiter, er macht eine Idee draus.</small></span>
         </button>
         <div class="chips" id="vfilter"></div>
-        <div class="map"><svg id="map" viewBox="0 0 360 300" role="img" aria-label="Schematische Karte von Kessenich, Dottendorf und Friesdorf mit Orten zum Gestalten"></svg></div>
+        <div class="map" id="map" role="application" aria-label="Karte von Bonn. Tippe auf einen Ort, um ihn zu gestalten."></div>
         <p class="note" id="map-note">Karte schematisch. Tippe auf einen Ort.</p>
       </section>
 
@@ -114,7 +115,7 @@
       </section>
 
       <section class="scr" id="s-ideen">
-        <div class="duel"><h3>Viertel-Duell</h3><div id="duel"></div></div>
+        <div class="duel"><h3>Ortsteil-Liga</h3><div id="duel"></div></div>
         <div class="chips" id="sort"></div>
         <div id="feed"><p class="note">Lade Ideen …</p></div>
       </section>
@@ -144,6 +145,10 @@
       <div class="grab"></div>
       <h3 id="sh-t"></h3>
       <p class="lead" id="sh-d"></p>
+      <label class="f" for="sh-name">Wie heißt der Ort? (freiwillig)</label>
+      <input class="t" id="sh-name" maxlength="60" placeholder="z. B. Bushaltestelle am Markt">
+      <label class="f">Wie sieht es dort ungefähr aus?</label>
+      <div class="chips" id="sh-bg"></div>
       <div class="row"><button class="btn sec" id="sh-x">Schließen</button><button class="btn main" id="sh-go">Hier gestalten</button></div>
     </div>
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
@@ -166,6 +171,7 @@
     <div class="toast" id="toast" role="status"></div>
   </div>
 </div>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

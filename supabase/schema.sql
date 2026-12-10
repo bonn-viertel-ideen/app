@@ -1,5 +1,6 @@
 -- Bau dir dein Viertel: Datenbank
 -- Einmal komplett im Supabase-Dashboard unter "SQL Editor" einfügen und auf "Run" klicken.
+-- Danach nacheinander die Nachträge fix-01-rechte.sql und fix-02-ganz-bonn.sql ausführen.
 --
 -- Prinzip:
 -- * Alle dürfen Ideen und Kommentare anlegen, aber nichts ändern oder löschen.

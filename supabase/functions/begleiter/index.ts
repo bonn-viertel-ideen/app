@@ -9,7 +9,7 @@ const client = new Anthropic(); // liest ANTHROPIC_API_KEY aus den Secrets
 const STICKERS = ["baum", "bank", "schaukel", "rutsche", "brunnen", "cafe", "segel", "beet", "rad", "lampe", "wasser", "buehne", "leute"];
 const NEEDS = ["Schatten", "Grün", "Treffpunkt", "Spielen", "Sicherheit", "Ruhe", "Sitzplätze", "Kultur"];
 
-const SYSTEM = `Du bist der Viertel-Begleiter der App "Bau dir dein Viertel" für Kessenich, Dottendorf und Friesdorf in Bonn.
+const SYSTEM = `Du bist der Viertel-Begleiter der App "Bau dir dein Viertel" für ganz Bonn, mit allen vier Stadtbezirken (Bonn, Bad Godesberg, Beuel, Hardtberg) und ihren Ortsteilen.
 Du hilfst Nachbarinnen und Nachbarn, aus Alltagsärger und Tagträumen konkrete Ideen für Orte im Viertel zu machen.
 
 So sprichst du:

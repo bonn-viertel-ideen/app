@@ -1,17 +1,12 @@
 {
 /* ================= Daten & Konstanten ================= */
-const V={kessenich:{n:'Kessenich',c:'#2ec4b6'},dottendorf:{n:'Dottendorf',c:'#5aa9e6'},friesdorf:{n:'Friesdorf',c:'#b8a1ff'}};
-// Beispielorte: später durch die echten Möglichkeitsorte ersetzen (id-Format: Buchstabe + Zahl)
-const PLACES=[
- {id:'k1',v:'kessenich',n:'Platz vor der Kirche',bg:'platz',x:196,y:66},
- {id:'k2',v:'kessenich',n:'Brache an der Bahnlinie',bg:'brache',x:240,y:104},
- {id:'k3',v:'kessenich',n:'Kreuzung am Kiosk',bg:'ecke',x:168,y:108},
- {id:'d1',v:'dottendorf',n:'Wiese hinterm Spielplatz',bg:'wiese',x:66,y:118},
- {id:'d2',v:'dottendorf',n:'Parkplatz am Laden',bg:'platz',x:112,y:160},
- {id:'d3',v:'dottendorf',n:'Straßenecke an der Schule',bg:'ecke',x:56,y:162},
- {id:'f1',v:'friesdorf',n:'Vorplatz am Freibad',bg:'platz',x:196,y:200},
- {id:'f2',v:'friesdorf',n:'Grünstreifen am Bach',bg:'wiese',x:244,y:236},
- {id:'f3',v:'friesdorf',n:'Leere Ecke am Markt',bg:'brache',x:180,y:252}];
+// Stadtbezirke (Farben) und alte Beispielorte aus der ersten Version (nur für ältere Einträge)
+const BZ={'Bonn':'#2ec4b6','Beuel':'#5aa9e6','Bad Godesberg':'#b8a1ff','Hardtberg':'#7bd389'};
+const BZN={'Bonn':'Stadtbezirk Bonn','Beuel':'Beuel','Bad Godesberg':'Bad Godesberg','Hardtberg':'Hardtberg'};
+const OLD={k1:['Kessenich',50.7192,7.1062,'platz'],k2:['Kessenich',50.7168,7.1011,'brache'],k3:['Kessenich',50.7201,7.1095,'ecke'],d1:['Dottendorf',50.7046,7.1101,'wiese'],d2:['Dottendorf',50.7071,7.1150,'platz'],d3:['Dottendorf',50.7020,7.1172,'ecke'],f1:['Friesdorf',50.6993,7.1340,'platz'],f2:['Friesdorf',50.6962,7.1302,'wiese'],f3:['Friesdorf',50.7010,7.1381,'brache']};
+const BGS=[['platz','Platz'],['wiese','Grünfläche'],['brache','Brache'],['ecke','Straße']];
+const CAT={'Grün & Klima':[['Grün','Schatten'],['baum','beet','segel','wasser','brunnen']],'Spielen & Bewegung':[['Spielen'],['schaukel','rutsche']],'Treffpunkt & Kultur':[['Treffpunkt','Kultur'],['cafe','buehne','leute']],'Mobilität & Sicherheit':[['Sicherheit'],['rad','lampe']],'Ruhe & Sitzen':[['Ruhe','Sitzplätze'],['bank']]};
+const catOf=(needs,items)=>{let best='Grün & Klima',m=-1;for(const k in CAT){const v=CAT[k];const sc=3*needs.filter(n=>v[0].includes(n)).length+items.filter(t=>v[1].includes(t.t)).length;if(sc>m){m=sc;best=k}}return best};
 const ST=[['baum','Baum'],['bank','Bank'],['schaukel','Schaukel'],['rutsche','Rutsche'],['brunnen','Trinkbrunnen'],['cafe','Café-Tisch'],['segel','Sonnensegel'],['beet','Hochbeet'],['rad','Fahrradbügel'],['lampe','Laterne'],['wasser','Wasserspiel'],['buehne','Bühne'],['leute','Nachbarn']];
 const STN=Object.fromEntries(ST);
 const NEEDS=['Schatten','Grün','Treffpunkt','Spielen','Sicherheit','Ruhe','Sitzplätze','Kultur'];
@@ -27,7 +22,10 @@ const CFG=window.BVI_CONFIG||{};
 const LIVE=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const place=id=>PLACES.find(p=>p.id===id)||PLACES[0];
+// Ort einer Idee: neue Ideen haben Koordinaten, ältere nur einen Beispielort
+const loc=i=>{if(i.lat!=null)return {lat:+i.lat,lng:+i.lng,o:i.ortsteil||'Bonn',b:i.bezirk||'Bonn',n:i.place_name||'',bg:i.bg||'platz'};
+  const p=OLD[i.place_id]||OLD.k1;return {lat:p[1],lng:p[2],o:p[0],b:p[0]==='Friesdorf'?'Bad Godesberg':'Bonn',n:'',bg:p[3]}};
+const seedOf=l=>Math.abs(Math.round(l.lat*1e4)*7+Math.round(l.lng*1e4))%100000+7;
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2));
 
 /* Gerätespeicher: eigene Ideen, eigene Sterne, Gerätekennung, Demo-Daten */
@@ -40,15 +38,9 @@ save();
 
 /* ================= Demo-Daten (nur ohne Supabase) ================= */
 const s=(t,x,y,k=1,f=false)=>({t,x,y,k,f});
-const day=864e5,now=Date.now();
-const DEMO={ideas:[
- {id:'e1',place_id:'k1',title:'Schattiger Treffpunkt mit Trinkbrunnen',needs:['Schatten','Treffpunkt'],who:['Familien','Ältere'],body:'Im Sommer ist der Platz eine Hitzeinsel. Mit Bäumen und Wasser würden hier mehr Leute bleiben.',status:2,answer:null,stars:4.6,ratings:31,comments:2,created_at:now-24*day,items:[s('baum',48,176),s('segel',196,176),s('bank',150,226),s('brunnen',246,214),s('baum',318,182,1,true),s('leute',110,250)]},
- {id:'e2',place_id:'d3',title:'Fahrradbügel statt Falschparker',needs:['Sicherheit'],who:['Kinder','Jugendliche'],body:'',status:2,answer:null,stars:4.2,ratings:42,comments:1,created_at:now-61*day,items:[s('rad',90,224),s('rad',170,226),s('rad',250,228),s('baum',326,190)]},
- {id:'e3',place_id:'f1',title:'Kleine Bühne für Sommerabende',needs:['Kultur','Treffpunkt'],who:['Alle'],body:'',status:1,answer:null,stars:4.8,ratings:24,comments:0,created_at:now-9*day,items:[s('buehne',180,184),s('lampe',70,200),s('lampe',292,200,1,true),s('cafe',110,246),s('leute',240,252)]},
- {id:'e4',place_id:'d1',title:'Kletter- und Matschecke',needs:['Spielen','Grün'],who:['Kinder'],body:'',status:1,answer:null,stars:4.1,ratings:18,comments:0,created_at:now-5*day,items:[s('schaukel',90,190),s('rutsche',230,196),s('beet',300,240),s('leute',160,250)]},
- {id:'e5',place_id:'k2',title:'Gemeinschaftsgarten auf der Brache',needs:['Grün','Treffpunkt'],who:['Alle'],body:'',status:0,answer:null,stars:3.9,ratings:12,comments:0,created_at:now-2*day,items:[s('beet',90,214),s('beet',190,222),s('beet',282,210),s('bank',150,252),s('baum',40,180)]},
- {id:'e6',place_id:'f2',title:'Wasserspiel für heiße Tage',needs:['Spielen','Schatten'],who:['Kinder','Familien'],body:'',status:0,answer:null,stars:4.4,ratings:9,comments:0,created_at:now-1*day,items:[s('wasser',180,230),s('baum',70,186),s('bank',290,240,1,true),s('leute',110,256)]}],
- comments:{e1:[{id:'c1',name:'Nachbarin',body:'Ja bitte! Mittags ist es dort kaum auszuhalten.',created_at:now-20*day},{id:'c2',name:null,body:'Ein Trinkbrunnen wäre auch für die Kita-Gruppen super.',created_at:now-12*day}],e2:[{id:'c3',name:'Papa von zwei',body:'Endlich sieht man an der Ecke wieder die Kinder.',created_at:now-40*day}]}};
+const day=864e5;
+let EXAMPLES=[];// im Demo-Modus aus data/beispiele.json, live aus der Datenbank
+const DEMO={comments:{}};
 if(!me.demo)me.demo={ideas:[],comments:{}};
 
 /* ================= API ================= */
@@ -62,10 +54,11 @@ async function rest(path,opt={}){
 const api={
   async ideas(){
     if(LIVE)return (await rest('ideas_public?select=*&order=created_at.desc&limit=300')).map(i=>({...i,created_at:Date.parse(i.created_at),stars:+i.stars}));
-    const own=me.demo.ideas;return [...own,...DEMO.ideas].map(i=>({...i,...demoStats(i)}))},
+    if(!EXAMPLES.length){try{EXAMPLES=(await (await fetch('data/beispiele.json')).json()).map((e,k)=>({...e,example:true,status:0,answer:null,created_at:Date.now()-(k+3)*day}))}catch(e){}}
+    return [...me.demo.ideas,...EXAMPLES].map(i=>({...i,...demoStats(i)}))},
   async add(idea){
-    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,place_id:idea.place_id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:idea.items,device:me.device})});
-    me.demo.ideas.unshift({...idea,status:0,answer:null,stars:0,ratings:0,comments:0,created_at:Date.now()});save()},
+    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:idea.items,lat:idea.lat,lng:idea.lng,ortsteil:idea.ortsteil,bezirk:idea.bezirk,place_name:idea.place_name||null,bg:idea.bg,category:idea.category,device:me.device})});
+    me.demo.ideas.unshift({...idea,example:false,status:0,answer:null,stars:0,ratings:0,comments:0,created_at:Date.now()});save()},
   async comments(id){
     if(LIVE)return (await rest(`comments_public?idea_id=eq.${encodeURIComponent(id)}&order=created_at.asc`)).map(c=>({...c,created_at:Date.parse(c.created_at)}));
     return [...(DEMO.comments[id]||[]),...(me.demo.comments[id]||[])].filter(c=>!me.reported.includes('comment:'+c.id))},
@@ -121,8 +114,8 @@ function sceneSVG(idea,o={}){
   const items=(idea.items||[]).filter(okItem);
   const it=items.map((t,i)=>({...t,i})).sort((a,b)=>a.y-b.y);
   const stk=it.map(t=>{const d=depth(t.y)*(+t.k||1);return `<g data-i="${t.i}" transform="translate(${(+t.x).toFixed(1)} ${(+t.y).toFixed(1)}) scale(${(t.f?-d:d).toFixed(3)} ${d.toFixed(3)})" style="cursor:grab">${o.sel===t.i?'<ellipse rx="40" ry="9" fill="none" stroke="#0b3c46" stroke-width="2.5" stroke-dasharray="5 4"/>':''}<use href="#s-${t.t}"/></g>`}).join('');
-  const p=place(idea.place_id);
-  let out=backdrop(idea.bg||p.bg,p.id.charCodeAt(1)*31+p.id.charCodeAt(0),o.photo);
+  const l=idea.lat!=null||idea.place_id?loc(idea):{lat:50.73,lng:7.1,bg:idea.bg||'platz'};
+  let out=backdrop(idea.bg||l.bg,seedOf(l),o.photo);
   if(o.cmp!=null)out+=`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${stk}</g><path d="M${o.cmp} 0V270" stroke="#fff" stroke-width="3"/><circle cx="${o.cmp}" cy="135" r="13" fill="#fff"/><path d="M${o.cmp-5} 130l-4 5 4 5M${o.cmp+5} 130l4 5-4 5" stroke="#0b3c46" stroke-width="2" fill="none"/>`;
   else out+=stk;
   return out}
@@ -157,37 +150,64 @@ if(document.querySelector('script[data-nf-variant="public"]'))document.body.clas
 
 async function loadIdeas(){try{IDEAS=await api.ideas()}catch(e){toast('Ideen konnten nicht geladen werden');IDEAS=IDEAS||[]}return IDEAS}
 
-/* ================= Karte ================= */
-const AREAS={kessenich:'M150 38Q220 18 268 58Q284 108 244 136Q184 152 150 116Q128 76 150 38Z',dottendorf:'M24 96Q88 70 140 108Q160 160 122 192Q60 204 32 168Q10 128 24 96Z',friesdorf:'M140 178Q204 152 274 172Q298 226 258 272Q190 292 150 258Q118 216 140 178Z'};
-const LBL={kessenich:[206,96],dottendorf:[82,146],friesdorf:[214,226]};
-let nudgeI=0;
+/* ================= Karte (OpenStreetMap-Daten, Kacheln von CARTO) ================= */
+let MAP=null,GEO=null,ideaLayer=null,areaLayer=null,tapMarker=null,meMarker=null,nudgeI=0,newSpot=null,newBg='platz';
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+function inRing([x,y],r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi||1e-12)+xi)c=!c}return c}
+function whereIs(lat,lng){if(!GEO)return null;for(const f of GEO.features)for(const poly of f.geometry.coordinates)if(inRing([lng,lat],poly[0]))return {o:f.properties.n,b:f.properties.b};return null}
+async function initMap(){
+  if(MAP||!window.L)return;
+  MAP=L.map('map',{zoomControl:false,attributionControl:true,minZoom:11,maxZoom:18,maxBounds:[[50.58,6.95],[50.83,7.29]]}).setView([50.715,7.11],12);
+  L.control.zoom({position:'bottomright'}).addTo(MAP);
+  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?'dark_all':'light_all'}/{z}/{x}/{y}{r}.png`,{subdomains:'abcd',maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(MAP);
+  const Loc=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','locbtn');L.DomEvent.disableClickPropagation(b);b.type='button';b.setAttribute('aria-label','Wo bin ich?');
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+    L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);MAP.locate({setView:true,maxZoom:16})});return b}});
+  new Loc({position:'bottomright'}).addTo(MAP);
+  MAP.on('locationfound',e=>{if(meMarker)meMarker.remove();meMarker=L.circleMarker(e.latlng,{radius:7,color:'#fff',weight:3,fillColor:'#2b8fff',fillOpacity:1}).addTo(MAP)});
+  MAP.on('locationerror',()=>toast('Standort nicht verfügbar. Tipp einfach auf die Karte.'));
+  MAP.on('click',e=>pickSpot(e.latlng.lat,e.latlng.lng));
+  // Leaflet hält Klicks in Popups zurück, deshalb den Ansehen-Knopf direkt verbinden
+  MAP.on('popupopen',e=>{const b=e.popup.getElement().querySelector('[data-open]');if(b)b.addEventListener('click',()=>openIdea(b.dataset.open))});
+  try{GEO=await (await fetch('data/bonn.json')).json()}catch(e){GEO=null}
+  drawAreas();drawPins()}
+function drawAreas(){if(!MAP||!GEO)return;if(areaLayer)areaLayer.remove();
+  areaLayer=L.geoJSON(GEO,{interactive:false,style:f=>{const on=vf==='alle'||vf===f.properties.b;return {color:BZ[f.properties.b],weight:on?1.4:.6,opacity:on?.9:.3,fillColor:BZ[f.properties.b],fillOpacity:on?.12:.03}}}).addTo(MAP)}
+function pinIcon(i){const ex=i.example,n=i.ratings||0;
+  return L.divIcon({className:'pin'+(ex?' ex':''),iconSize:[30,30],iconAnchor:[15,15],html:`<span>${ex?'':n?Math.round(i.stars):'+'}</span>`})}
+function drawPins(){if(!MAP)return;if(ideaLayer)ideaLayer.remove();ideaLayer=L.layerGroup().addTo(MAP);
+  IDEAS.forEach(i=>{const l=loc(i);if(vf!=='alle'&&vf!==l.b)return;
+    L.marker([l.lat,l.lng],{icon:pinIcon(i),title:i.title,keyboard:true}).addTo(ideaLayer)
+     .bindPopup(`<b>${esc(i.title)}</b><br><small>${esc(l.o)}${i.example?' · Beispiel':''}</small><br><button class="btn main sm" data-open="${esc(i.id)}">Ansehen</button>`,{closeButton:false})})}
 function drawMap(){
   $('nudge-q').textContent=NUDGES[nudgeI%NUDGES.length];
-  $('map-note').textContent=pending?'Wähle den Ort für deinen Entwurf vom Begleiter.':'Karte schematisch, Orte sind Beispiele. Tippe auf einen Ort.';
-  $('vfilter').innerHTML=[['alle','Alle Viertel'],...Object.entries(V).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${k}">${k!=='alle'?`<i style="background:${V[k].c}"></i>`:''}${n}</button>`).join('');
-  const cnt=id=>IDEAS.filter(i=>i.place_id===id).length;
-  let o=`<rect width="360" height="300" fill="#eaf1f0"/><path d="M0 60Q120 52 300 20M0 210Q160 190 300 150M100 0Q120 150 90 300M180 0Q170 150 220 300" stroke="#ffffff" stroke-width="7" fill="none"/>`;
-  o+=`<path d="M300 0C276 80 330 168 296 300H360V0Z" fill="#3a8fb7"/><path d="M312 40C300 90 334 160 312 250" stroke="#9fd1e6" stroke-width="2" fill="none" stroke-dasharray="6 8"/><text x="334" y="150" fill="#fff" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" transform="rotate(80 334 150)" text-anchor="middle">Rhein</text>`;
-  o+=`<path d="M150 18V6M146 10l4-4 4 4" stroke="#6b8187" stroke-width="2" fill="none"/><text x="160" y="15" font-size="11" fill="#6b8187" font-family="system-ui, -apple-system, sans-serif" font-weight="700">Innenstadt</text>`;
-  for(const k in V){const dim=vf!=='alle'&&vf!==k;o+=`<path d="${AREAS[k]}" fill="${V[k].c}" opacity="${dim?.25:.85}" stroke="#fff" stroke-width="3"/><text x="${LBL[k][0]}" y="${LBL[k][1]}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="16" fill="#1d1f24" opacity="${dim?.4:1}" style="paint-order:stroke;stroke:#fff;stroke-width:4px">${V[k].n}</text>`}
-  [[110,40],[40,230],[280,280],[20,40],[128,284]].forEach(([x,y])=>o+=`<circle cx="${x}" cy="${y}" r="9" fill="#a7cf94"/><circle cx="${x+7}" cy="${y+3}" r="6" fill="#7fae6c"/>`);
-  PLACES.forEach(p=>{if(vf!=='alle'&&vf!==p.v)return;const n=cnt(p.id);
-    o+=`<g data-p="${p.id}" transform="translate(${p.x} ${p.y})" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(p.n)}, ${n} Ideen"><circle r="22" fill="transparent"/><ellipse cy="2" rx="7" ry="2.5" fill="#000" opacity=".2"/><path d="M0 0C-4 -8 -13 -13 -13 -22A13 13 0 1 1 13 -22C13 -13 4 -8 0 0Z" fill="${pending?'#c6f432':'#0b3c46'}" stroke="#fff" stroke-width="2"/><text y="-17" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="13" fill="${pending?'#0b3c46':'#c6f432'}">${n||'+'}</text></g>`});
-  $('map').innerHTML=o}
-$('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){vf=b.dataset.v;drawMap()}});
+  $('map-note').textContent=pending?'Tipp auf die Karte: Wo soll dein Entwurf vom Begleiter hin?':'Tipp auf einen Ort, um ihn zu gestalten, oder auf einen Punkt, um eine Idee zu sehen.';
+  $('vfilter').innerHTML=[['alle','Ganz Bonn'],...Object.keys(BZ).map(k=>[k,BZN[k]])].map(([k,n])=>`<button class="chip${vf===k?' on':''}" data-v="${esc(k)}">${k!=='alle'?`<i style="background:${BZ[k]}"></i>`:''}${n}</button>`).join('');
+  if(!MAP)initMap();else{setTimeout(()=>MAP.invalidateSize(),60);drawAreas();drawPins()}}
+$('vfilter').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vf=b.dataset.v;drawMap();
+  if(MAP&&GEO){const fs=GEO.features.filter(f=>vf==='alle'||f.properties.b===vf);MAP.flyToBounds(L.geoJSON({type:'FeatureCollection',features:fs}).getBounds(),{padding:[10,10],duration:.6})}});
 $('nudge').addEventListener('click',()=>{chatSeed=NUDGES[nudgeI%NUDGES.length];show('begleiter')});
-function openPlace(id){const p=place(id);sheetPlace=id;const n=IDEAS.filter(i=>i.place_id===id).length;
-  $('sh-t').textContent=p.n;$('sh-d').textContent=`${V[p.v].n} · ${n?n+(n===1?' Idee':' Ideen')+' von Nachbarn':'Noch keine Idee, sei die erste!'}`;
+function pickSpot(lat,lng){const w=whereIs(lat,lng);
+  if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return}
+  newSpot={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w};
+  if(tapMarker)tapMarker.remove();tapMarker=L.marker([lat,lng],{icon:L.divIcon({className:'pin new',iconSize:[30,30],iconAnchor:[15,15],html:'<span>+</span>'})}).addTo(MAP);
+  const near=IDEAS.filter(i=>{const l=loc(i);return Math.abs(l.lat-lat)<.003&&Math.abs(l.lng-lng)<.0045}).length;
+  $('sh-t').textContent=`Neuer Ort in ${w.o}`;
+  $('sh-d').textContent=`${BZN[w.b]}${w.b==='Bonn'?'':' (Stadtbezirk)'} · ${near?near+(near===1?' Idee':' Ideen')+' in der Nähe':'Hier gibt es noch keine Idee'}`;
+  $('sh-name').value='';newBg='platz';drawBgChips();
   $('sh-go').textContent=pending?'Entwurf hier bauen':'Hier gestalten';closeSheets();$('sheet').classList.add('on')}
-$('map').addEventListener('click',e=>{const g=e.target.closest('[data-p]');if(g)openPlace(g.dataset.p)});
-$('map').addEventListener('keydown',e=>{const g=e.target.closest('[data-p]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openPlace(g.dataset.p)}});
-$('sh-go').addEventListener('click',()=>{
-  draft={place_id:sheetPlace,items:pending?spread(pending.stickers):[],photo:null};
+function drawBgChips(){$('sh-bg').innerHTML=BGS.map(([k,n])=>`<button class="chip${newBg===k?' on':''}" data-bg="${k}">${n}</button>`).join('')}
+$('sh-bg').addEventListener('click',e=>{const b=e.target.closest('[data-bg]');if(b){newBg=b.dataset.bg;drawBgChips()}});
+$('sh-go').addEventListener('click',()=>{if(!newSpot)return;
+  draft={...newSpot,ortsteil:newSpot.o,bezirk:newSpot.b,place_name:$('sh-name').value.trim().slice(0,60),bg:newBg,items:pending?spread(pending.stickers):[],photo:null};
   need.clear();who.clear();$('w-title').value='';$('w-text').value='';
   if(pending){$('w-title').value=pending.title.slice(0,60);pending.needs.forEach(n=>need.add(n))}
   $('bau-hint').hidden=!pending;$('bau-hint').textContent=pending?'Dein Entwurf vom Begleiter. Verschieb die Sticker, nimm welche weg oder füg neue hinzu.':'';
   pending=null;sel=-1;undo=[];cmp=null;$('cmp').classList.remove('on');$('t-cmp').classList.remove('on');$('t-draw').hidden=true;
+  if(tapMarker){tapMarker.remove();tapMarker=null}
   show('bau');if(!draft.items.length)toast('Tippe unten auf einen Sticker')});
+$('sh-x').addEventListener('click',()=>{if(tapMarker){tapMarker.remove();tapMarker=null}});
 
 /* ================= Baukasten ================= */
 $('tray').innerHTML=ST.map(([k,n])=>`<button data-t="${k}"><svg viewBox="-40 -76 80 84" aria-hidden="true"><use href="#s-${k}"/></svg>${n}</button>`).join('');
@@ -240,7 +260,8 @@ let sending=false;
 $('w-send').addEventListener('click',async()=>{if(sending)return;const title=$('w-title').value.trim();
   if(title.length<3){$('w-err').textContent='Gib deiner Idee noch einen Namen (mindestens 3 Zeichen).';$('w-title').focus();return}
   if(!need.size){$('w-err').textContent='Wähl mindestens eine Sache, die dir fehlt.';return}
-  const idea={id:uid(),place_id:draft.place_id,title,needs:[...need],who:[...who],body:$('w-text').value.trim(),items:draft.items.map(t=>({t:t.t,x:Math.round(t.x),y:Math.round(t.y),k:+(+t.k).toFixed(2),f:!!t.f}))};
+  const items=draft.items.map(t=>({t:t.t,x:Math.round(t.x),y:Math.round(t.y),k:+(+t.k).toFixed(2),f:!!t.f}));
+  const idea={id:uid(),lat:draft.lat,lng:draft.lng,ortsteil:draft.ortsteil,bezirk:draft.bezirk,place_name:draft.place_name,bg:draft.bg,category:catOf([...need],items),title,needs:[...need],who:[...who],body:$('w-text').value.trim(),items};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
   try{await api.add(idea);me.mine.unshift(idea.id);if(draft.photo)me.photos[idea.id]=draft.photo;save();
     openId=idea.id;$('okprev').innerHTML=mini(idea,'ok',draft.photo);await loadIdeas();show('ok');confetti()}
@@ -252,27 +273,37 @@ $('ok-share').addEventListener('click',()=>share(IDEAS.find(i=>i.id===openId)));
 $('ok-open').addEventListener('click',()=>openIdea(openId));
 
 /* Teilen: am Handy öffnet sich das Teilen-Menü (WhatsApp, Signal, …), sonst wird der Link kopiert */
-async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const text=`Schau mal, meine Idee für ${V[place(i.place_id).v].n}: „${i.title}“. Gibst du ihr ein paar Sterne?`;
+async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const text=`Schau mal, eine Idee für ${loc(i).o}: „${i.title}“. Gibst du ihr ein paar Sterne?`;
   if(navigator.share){try{await navigator.share({title:i.title,text,url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(`${text} ${url}`);toast('Link kopiert, ab in den Chat!')}catch(e){toast(url)}}
 
 /* ================= Board ================= */
-function card(i){const p=place(i.place_id),v=V[p.v];
+function card(i){const l=loc(i);
   return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}</div><h3>${esc(i.title)}</h3>
-  <div class="meta"><span class="vt" style="background:${v.c}">${v.n}</span><span>${esc(p.n)}</span><span>· ${ago(i.created_at)}</span></div></button>
+  <div class="meta"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
-  <span class="tags" style="margin:0 0 0 auto"><span>${esc(STEPS[stepOf(i)][0])}</span></span></div></article>`}
+  <span class="tags" style="margin:0 0 0 auto"><span>${esc(i.category||catOf(i.needs||[],i.items||[]))}</span></span></div></article>`}
+let cf='alle',lg='o';
+// Ortsteil-Liga: Punkte für Beteiligung. Idee 10, Kommentar 3, Bewertung 1. Beispielideen zählen nur über Bewertungen und Kommentare.
+function league(){const sc={};IDEAS.forEach(i=>{const l=loc(i);const k=lg==='o'?l.o:l.b;sc[k]=(sc[k]||0)+(i.example?0:10)+(i.comments||0)*3+(i.ratings||0)});
+  const top=Object.entries(sc).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,lg==='o'?6:4);const mx=Math.max(1,...top.map(x=>x[1]));
+  const col=k=>lg==='o'?BZ[(GEO&&GEO.features.find(f=>f.properties.n===k)||{properties:{b:'Bonn'}}).properties.b]||BZ.Bonn:BZ[k];
+  $('duel').innerHTML=`<div class="chips" id="lgt">${[['o','Ortsteile'],['b','Stadtbezirke']].map(([k,n])=>`<button class="chip${lg===k?' on':''}" data-lg="${k}">${n}</button>`).join('')}</div>`+
+   (top.length?top.map(([k,v],n)=>`<div class="bar"><span>${n+1}. ${esc(lg==='o'?k:BZN[k])}</span><span class="tr"><b style="width:${v/mx*100}%;background:${col(k)}"></b></span><em>${v}</em></div>`).join(''):'<p class="note">Noch ist alles offen. Mit deiner Idee holst du Punkte für deinen Ortsteil!</p>')+
+   '<p class="note" style="margin-top:4px">Punkte: Idee 10 · Kommentar 3 · Bewertung 1</p>'}
 async function drawFeed(){
-  await loadIdeas();const all=IDEAS;
-  const score={};for(const k in V)score[k]=0;all.forEach(i=>score[place(i.place_id).v]+=i.ratings||0);const mx=Math.max(...Object.values(score),1);
-  $('duel').innerHTML=Object.entries(V).sort((a,b)=>score[b[0]]-score[a[0]]).map(([k,v])=>`<div class="bar"><span>${v.n}</span><span class="tr"><b style="width:${score[k]/mx*100}%;background:${v.c}"></b></span><em>${score[k]}</em></div>`).join('')+'<p class="note" style="margin-top:4px">Bewertungen pro Viertel</p>';
-  $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu'],['fast','Fast beliebt']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('');
-  let l=all.slice();
+  await loadIdeas();league();
+  $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('')+
+    ['alle',...Object.keys(CAT)].map(k=>`<button class="chip${cf===k?' on':''}" data-cf="${esc(k)}">${k==='alle'?'Alle Themen':esc(k)}</button>`).join('');
+  let l=IDEAS.filter(i=>cf==='alle'||(i.category||catOf(i.needs||[],i.items||[]))===cf);
   if(sortBy==='beliebt')l.sort((a,b)=>(b.stars*Math.min(b.ratings,10))-(a.stars*Math.min(a.ratings,10))||b.ratings-a.ratings);
-  else if(sortBy==='neu')l.sort((a,b)=>b.created_at-a.created_at);
-  else l=l.filter(i=>(i.status||0)<2).sort((a,b)=>b.ratings-a.ratings);
-  $('feed').innerHTML=(l.map(card).join('')||'<div class="empty"><h3>Noch keine Ideen</h3><p>Sei die erste Person mit einer Idee fürs Viertel!</p></div>')+(LIVE?'':'<p class="note">Demo-Modus: Beispielideen, deine Beiträge bleiben auf diesem Gerät.</p>')}
-$('sort').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){sortBy=b.dataset.o;drawFeed()}});
+  else l.sort((a,b)=>b.created_at-a.created_at);
+  const real=l.filter(i=>!i.example),ex=l.filter(i=>i.example);
+  $('feed').innerHTML=(real.map(card).join('')||'<div class="empty"><h3>Noch keine Ideen von Nachbarn</h3><p>Sei die erste Person mit einer Idee für deinen Ortsteil!</p></div>')+
+    (ex.length?`<h3 class="exh">Beispielideen zum Inspirieren</h3><p class="note">Vom Projektteam angelegt, damit du siehst, was möglich ist. Bewerten und kommentieren geht trotzdem.</p>${ex.map(card).join('')}`:'')+
+    (LIVE?'':'<p class="note">Demo-Modus: deine Beiträge bleiben auf diesem Gerät.</p>')}
+$('duel').addEventListener('click',e=>{const b=e.target.closest('[data-lg]');if(b){lg=b.dataset.lg;league()}});
+$('sort').addEventListener('click',e=>{const b=e.target.closest('[data-o]'),c=e.target.closest('[data-cf]');if(b)sortBy=b.dataset.o;if(c)cf=c.dataset.cf;if(b||c)drawFeed()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openIdea(b.dataset.open)});
 
 /* ================= Detailansicht ================= */
@@ -280,17 +311,18 @@ async function openIdea(id){openId=id;if(!IDEAS.some(i=>i.id===id))await loadIde
   const i=IDEAS.find(x=>x.id===id);
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
   show('idee');renderDetail(i);loadComments(id)}
-function renderDetail(i){const p=place(i.place_id),v=V[p.v],mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
+function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
   const tl=STEPS.map((x,k)=>`<li class="${k<=stepOf(i)?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung<small>${esc(i.answer)}</small></li>`:'');
   $('detail').innerHTML=`<div class="dt"><div class="big">${mini(i,'d'+i.id,me.photos[i.id])}</div>
-  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${v.c}">${v.n}</span><span>${esc(p.n)}</span><span>· ${ago(i.created_at)}</span></div>
+  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
+  ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
-  <div class="tags" style="margin:0 0 6px">${(i.needs||[]).map(n=>`<span>${esc(n)}</span>`).join('')}${(i.who||[]).map(n=>`<span>für ${esc(n)}</span>`).join('')}</div>
+  <div class="tags" style="margin:0 0 6px"><span class="cat">${esc(i.category||catOf(i.needs||[],i.items||[]))}</span>${(i.needs||[]).map(n=>`<span>${esc(n)}</span>`).join('')}${(i.who||[]).map(n=>`<span>für ${esc(n)}</span>`).join('')}</div>
   <div class="box"><h3>${own?'So kommt deine Idee an':'Wie findest du die Idee?'}</h3>
    ${own?'':`<div class="rate" id="rate">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${n<=mine?'on':''}" aria-label="${n} ${n===1?'Stern':'Sterne'}"><svg viewBox="0 0 24 24"><use href="#star"/></svg></button>`).join('')}</div>`}
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
-  <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button></div>
+  <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
   <div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
@@ -321,13 +353,13 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
 /* ================= KI-Begleiter ================= */
 let chat=[],chatSeed=null,busy=false,chips=[],started=false;
 function startChat(){
-  if(!started){started=true;chat=[{role:'assistant',content:'Hi! Ich bin dein Viertel-Begleiter. Erzähl mir, was dich in Kessenich, Dottendorf oder Friesdorf nervt oder was du dir wünschst. Wir machen zusammen eine Idee draus.'}];chips=STARTERS}
+  if(!started){started=true;chat=[{role:'assistant',content:'Hi! Ich bin dein Viertel-Begleiter. Erzähl mir, was dich in deinem Viertel in Bonn nervt oder was du dir wünschst. Wir machen zusammen eine Idee draus.'}];chips=STARTERS}
   drawChat();
   if(chatSeed){const q=chatSeed;chatSeed=null;chat.push({role:'assistant',content:q});chips=['Der Bürgersteig','Zu wenig Schatten','Zu viel Verkehr','Nichts für Kinder'];drawChat()}
   setTimeout(()=>$('say-in').focus({preventScroll:true}),50)}
 function drawChat(){
   $('log').innerHTML=chat.map((m,k)=>{
-    if(m.idea){const pr={title:m.idea.title,place_id:'k1',bg:'platz',items:spread(m.idea.stickers)};
+    if(m.idea){const pr={title:m.idea.title,bg:'platz',items:spread(m.idea.stickers)};
       return `<div class="msg bot">${esc(m.content)}</div><div class="prop"><div class="mini">${mini(pr,'p'+k)}</div><h3>${esc(m.idea.title)}</h3><div class="tags">${m.idea.needs.map(n=>`<span>${esc(n)}</span>`).join('')}</div><button class="btn main" data-take="${k}" style="width:100%">Ort wählen und weiterbauen</button></div>`}
     return `<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.content)}</div>`}).join('')+(busy?'<div class="msg bot typing">Ich überlege …</div>':'');
   $('cchips').innerHTML=busy?'':chips.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('');
@@ -340,12 +372,12 @@ async function say(text){text=text.trim();if(!text||busy)return;chat.push({role:
   finally{busy=false;drawChat()}}
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value;$('say-in').value='';say(v)});
 $('cchips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)say(b.dataset.c)});
-$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');toast('Wo soll deine Idee hin?')});
+$('log').addEventListener('click',e=>{const b=e.target.closest('[data-take]');if(!b)return;pending=chat[+b.dataset.take].idea;show('karte');toast('Tipp auf der Karte, wo deine Idee hin soll')});
 
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
   $('mine').innerHTML=l.length?l.map(card).join('')+'<p class="note">Welche Ideen deine sind, merkt sich nur dieses Gerät.</p>':
-  '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Such dir auf der Karte einen Ort aus oder frag den Begleiter.</p><button class="btn main" id="gomap" style="margin-top:8px">Zur Karte</button></div>';
+  '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Tipp auf der Karte auf einen Ort oder frag den Begleiter.</p><button class="btn main" id="gomap" style="margin-top:8px">Zur Karte</button></div>';
   const g=$('gomap');if(g)g.addEventListener('click',()=>show('karte'))}
 
 /* ================= Start ================= */
@@ -355,6 +387,6 @@ function route(){const h=location.hash.slice(1);
   if(['ideen','begleiter','meine','karte'].includes(h)){if(h!==cur)show(h);return}
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
-loadIdeas().then(()=>{route();if(cur==='karte')drawMap()});
+loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
 show('karte');
 }
