@@ -99,7 +99,7 @@
         <div class="chips" id="w-need"></div>
         <label class="f">Für wen wäre das gut?</label>
         <div class="chips" id="w-who"></div>
-        <label class="f" for="w-text">Erzähl kurz, warum (freiwillig)</label>
+        <div class="lblrow"><label class="f" for="w-text">Erzähl kurz, warum (freiwillig)</label><button type="button" class="micsm" id="w-mic" aria-label="Einsprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
         <textarea id="w-text" maxlength="400" placeholder="Hier sitzen nachmittags viele Eltern in der prallen Sonne …"></textarea>
         <p class="note">Bitte keine Namen oder Fotos von Personen. Deine Idee ist öffentlich sichtbar.</p>
         <p class="err" id="w-err"></p>
@@ -127,7 +127,8 @@
         <div class="chips" id="cchips"></div>
         <form class="say" id="say">
           <label for="say-in" class="vh">Nachricht an den Begleiter</label>
-          <input id="say-in" class="t" maxlength="500" placeholder="Schreib einfach los …" autocomplete="off">
+          <input id="say-in" class="t" maxlength="500" placeholder="Sprich oder schreib einfach los …" autocomplete="off">
+          <button type="button" class="btn sec mic" id="say-mic" aria-label="Sprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button class="btn main" id="say-go" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
       </section>

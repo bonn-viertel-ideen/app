@@ -170,6 +170,13 @@ a{color:var(--pri)}
 .say .t{flex:1}
 .say .btn{width:52px;padding:0;flex:none}
 .say .btn svg{width:22px;height:22px}
+.say .mic.rec,.micsm.rec{background:var(--neon);color:#0b3c46;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--neon) 35%,transparent)}}
+.lblrow{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.micsm{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--pri);background:var(--chip);border-radius:99px;padding:6px 12px;margin:0 0 6px}
+.micsm svg{width:16px;height:16px}
+.say.big-mic{flex-wrap:wrap}
+.miclive{font-size:13px;color:var(--mute);margin:4px 2px 0}
 .stars{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:14px}
 .stars svg{width:16px;height:16px;fill:var(--pri)}
 .rate{display:flex;gap:4px;margin:6px 0}

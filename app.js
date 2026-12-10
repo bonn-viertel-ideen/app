@@ -357,10 +357,29 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
   try{await api.report(repTarget.kind,repTarget.id,repReason);me.reported.push(repTarget.kind+':'+repTarget.id);save();closeSheets();toast('Danke! Wir schauen uns das an.');
     if(repTarget.kind==='comment')loadComments(openId)}catch(err){toast('Melden hat nicht geklappt')}});
 
+/* ================= Sprechen statt tippen =================
+   Nutzt die Spracherkennung des Browsers (Safari: Apple, Chrome: Google). Kein zusätzlicher Dienst nötig. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recOn=null;
+function listen(btn,input,{onDone,append}={}){
+  if(recOn){recOn.stop();return}
+  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  const base=append&&input.value.trim()?input.value.trim()+' ':'';let finalTxt='';
+  r.onresult=e=>{let interim='';for(let k=e.resultIndex;k<e.results.length;k++){const t=e.results[k][0].transcript;if(e.results[k].isFinal)finalTxt+=t;else interim+=t}
+    input.value=(base+finalTxt+interim).slice(0,+input.maxLength>0?+input.maxLength:500)};
+  r.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Bitte erlaub den Zugriff aufs Mikrofon':e.error==='no-speech'?'Ich habe nichts gehört. Nochmal?':'Spracheingabe hat nicht geklappt')};
+  r.onend=()=>{recOn=null;btn.classList.remove('rec');btn.setAttribute('aria-label','Sprechen');if(onDone&&finalTxt.trim())onDone()};
+  try{r.start();recOn=r;btn.classList.add('rec');btn.setAttribute('aria-label','Aufnahme stoppen');if(navigator.vibrate)navigator.vibrate(15)}catch(e){toast('Spracheingabe nicht verfügbar')}}
+if(SR){
+  $('say-mic').hidden=false;$('w-mic').hidden=false;
+  $('say-mic').addEventListener('click',()=>listen($('say-mic'),$('say-in'),{onDone:()=>{const v=$('say-in').value;$('say-in').value='';say(v)}}));
+  $('w-mic').addEventListener('click',()=>listen($('w-mic'),$('w-text'),{append:true}));
+}else{$('say-in').placeholder='Schreib los oder nutz das Mikrofon deiner Tastatur …'}
+
 /* ================= KI-Begleiter ================= */
 let chat=[],chatSeed=null,busy=false,chips=[],started=false;
 function startChat(){
-  if(!started){started=true;chat=[{role:'assistant',content:'Hi! Ich bin dein Viertel-Begleiter. Erzähl mir, was dich in deinem Viertel in Bonn nervt oder was du dir wünschst. Wir machen zusammen eine Idee draus.'}];chips=STARTERS}
+  if(!started){started=true;chat=[{role:'assistant',content:'Hi! Ich bin dein Viertel-Begleiter. Erzähl mir, was dich in deinem Viertel in Bonn nervt oder was du dir wünschst. Tipp einfach aufs Mikrofon und sprich los. Wir machen zusammen eine Idee draus.'}];chips=STARTERS}
   drawChat();
   if(chatSeed){const q=chatSeed;chatSeed=null;chat.push({role:'assistant',content:q});chips=['Der Bürgersteig','Zu wenig Schatten','Zu viel Verkehr','Nichts für Kinder'];drawChat()}
   setTimeout(()=>$('say-in').focus({preventScroll:true}),50)}
