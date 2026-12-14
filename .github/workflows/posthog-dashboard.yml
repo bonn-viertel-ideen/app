@@ -1,0 +1,16 @@
+# Legt das PostHog-Dashboard an bzw. neu an, wenn sich analytics/ ändert.
+name: PostHog-Dashboard
+on:
+  push:
+    branches: [main]
+    paths: ["analytics/**", ".github/workflows/posthog-dashboard.yml"]
+  workflow_dispatch:
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dashboard anlegen
+        env:
+          POSTHOG_PERSONAL_KEY: ${{ secrets.POSTHOG_PERSONAL_KEY }}
+        run: python3 analytics/posthog_dashboard.py

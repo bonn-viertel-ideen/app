@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214e',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214f',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -134,6 +134,31 @@ const ago=t=>{const d=Math.floor((Date.now()-t)/day);return d<=0?'heute':d===1?'
 /* ================= Navigation ================= */
 const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ideen aus Bonn',idee:'Idee',meine:'Meine Ideen',feedback:'Feedback'};
 let cur='',prev='karte',sortBy='beliebt',IDEAS=[],openId=null,W=null;
+/* Verweildauer: welcher Bereich wie lange offen war (Wizard je Schritt) */
+let AREA='',AREA_T=0;
+const areaName=()=>cur==='neu'&&W?'idee_schritt_'+W.step:cur;
+function areaTick(){const a=areaName();if(a===AREA)return;
+  if(AREA&&!document.hidden)track('bereich_verlassen',{bereich:AREA,sekunden:Math.round((Date.now()-AREA_T)/1000)});
+  AREA=a;AREA_T=Date.now();if(a)track('bereich_angesehen',{bereich:a})}
+document.addEventListener('visibilitychange',()=>{if(!AREA)return;
+  if(document.hidden)track('bereich_verlassen',{bereich:AREA,sekunden:Math.round((Date.now()-AREA_T)/1000),app_verlassen:true});else AREA_T=Date.now()});
+/* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
+const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
+  'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
+  'w1-loc':'mein_standort','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
+  'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
+  'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
+  'd-share':'idee_teilen_detail','fb-new':'feedback_oeffnen','fb-go':'feedback_senden','fb-mic':'mikrofon_feedback','inv-go':'app_empfehlen_meine','gonew':'idee_starten_meine',
+  'rec-ok':'aufnahme_fertig','rec-x':'aufnahme_abbrechen','qu-go':'verwerfen_bestaetigt','qu-x':'verwerfen_abgebrochen','notice-ok':'hinweis_ok'};
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;
+  let el=t.closest('[id]'),name=el&&CLICKS[el.id];
+  if(!name){const d=t.closest('[data-go],[data-o],[data-cf],[data-c],[data-lg],[data-fs],[data-fk],[data-n],[data-st],[data-flag],[data-vote],[data-open],label[for="photo-in"],summary');
+    if(!d)return;
+    name=d.dataset.go?'tab_'+d.dataset.go:d.dataset.o?'sortierung_'+d.dataset.o:d.dataset.cf!=null?'filter_kategorie':d.dataset.c?'vorschlag_chip':d.dataset.lg?'liga_'+d.dataset.lg
+      :d.dataset.fs?'feedback_sortierung_'+d.dataset.fs:d.dataset.fk?'feedback_filter_'+d.dataset.fk:d.dataset.n?'zielgruppe_waehlen':d.dataset.st?'stepper_zurueck':d.dataset.flag?'melden_oeffnen'
+      :d.dataset.vote?'feedback_daumen':d.dataset.open?'idee_karte_antippen':d.tagName==='LABEL'?'foto_machen':'ganz_neu_malen_aufklappen'}
+  track('klick',{element:name,bereich:areaName()})},true);
 function show(n,opt={}){
   if(cur&&cur!==n&&!['idee','neu','ok'].includes(cur))prev=cur;
   cur=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id==='s-'+n));
@@ -145,7 +170,8 @@ function show(n,opt={}){
   closeSheets();if(!opt.keepScroll)$('main').scrollTop=0;
   if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
   const h=n==='idee'?'idee-'+openId:n==='neu'?'':n;
-  if(h&&location.hash!=='#'+h)history.replaceState(null,'','#'+h)}
+  if(h&&location.hash!=='#'+h)history.replaceState(null,'','#'+h);
+  areaTick()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='neu')startIdea(null);else show(g)});
 $('infobtn').addEventListener('click',()=>openSheet('info'));
@@ -186,7 +212,8 @@ function searchBox(form,input,res,onPick){let qT=null,qN=0;
     try{const r=await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${BBOX}&limit=6&lang=de`)).json();if(n!==qN)return;
       const fs=(r.features||[]).filter(f=>whereIs(f.geometry.coordinates[1],f.geometry.coordinates[0]));
       res.innerHTML=fs.length?fs.map((f,k)=>{const l=label(f.properties);return `<button type="button" data-k="${k}"><b>${esc(l.t)}</b><small>${esc(l.d)}</small></button>`}).join(''):'<p class="note" style="padding:10px 14px;margin:0">Nichts in Bonn gefunden. Versuch es mit Straße und Hausnummer.</p>';
-      res.hidden=false;res.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=fs[+b.dataset.k];const l=label(f.properties);
+      track('suche',{treffer:fs.length,bereich:areaName()});
+      res.hidden=false;res.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=fs[+b.dataset.k];const l=label(f.properties);track('suchtreffer_gewaehlt',{position:+b.dataset.k+1,bereich:areaName()});
         res.hidden=true;input.value='';input.blur();onPick(f.geometry.coordinates[1],f.geometry.coordinates[0],l.t)}}
     catch(e){res.innerHTML='<p class="note" style="padding:10px 14px;margin:0">Die Suche ist gerade nicht erreichbar.</p>';res.hidden=false}}
   input.addEventListener('input',()=>{clearTimeout(qT);const q=input.value.trim();if(q.length<3){res.hidden=true;return}qT=setTimeout(()=>go(q),300)});
@@ -234,7 +261,7 @@ function pinEl(i){const d=document.createElement('button');d.type='button';d.cla
   d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
 let pcOpen=null;
 function hidePcard(){$('pcard').hidden=true;document.querySelectorAll('.pin.on').forEach(x=>x.classList.remove('on'));pcOpen=null}
-function pinCard(i,el){hidePcard();clearSpot();pcOpen=i.id;el.classList.add('on');const l=loc(i);
+function pinCard(i,el){track('pin_angetippt',{beispiel:!!i.example});hidePcard();clearSpot();pcOpen=i.id;el.classList.add('on');const l=loc(i);
   $('pc-img').hidden=!i.vision_url;if(i.vision_url)$('pc-img').src=i.vision_url;
   $('pc-t').textContent=i.title;$('pc-d').textContent=`${l.o}${i.example?' · Beispiel':''}${i.ratings?` · ${(+i.stars).toFixed(1)} ★`:''}`;$('pcard').hidden=false}
 $('pc-go').addEventListener('click',()=>{const id=pcOpen;hidePcard();if(id)openIdea(id)});
@@ -273,6 +300,7 @@ function goStep(k){if(!W)return;
   document.querySelectorAll('#s-neu .step').forEach(e=>e.classList.toggle('on',e.id==='w'+k));
   document.querySelectorAll('#stepper li').forEach(li=>{const n=+li.dataset.st;li.classList.toggle('on',n===k);li.classList.toggle('done',n<k)});
   $('main').scrollTop=0;
+  areaTick();
   if(k===1)render1();if(k===2)render2();if(k===3){if(!W.wish.trim())W.wish=userText();W.err='';render3();if(!W.vision&&!W.gen&&W.wish.trim().length>=3)paint()}if(k===4)render4()}
 $('stepper').addEventListener('click',e=>{const li=e.target.closest('li.done');if(li)goStep(+li.dataset.st)});
 
