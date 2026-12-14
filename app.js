@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214h',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214i',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -145,7 +145,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -225,9 +225,14 @@ async function findPlace(q){await ensureGeo();try{const r=await (await fetch(`ht
 function getPos(){return new Promise(res=>{
   if(!window.isSecureContext)return res({error:'Der Standort geht nur über eine sichere Verbindung.'});
   if(!navigator.geolocation)return res({error:'Dein Browser kann den Standort nicht bestimmen.'});
-  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),
-    err=>res({error:err&&err.code===1?'Dein Handy gibt den Standort für diese Seite nicht frei. Beim iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden der App“. Danach die Seite neu laden.':'Ich konnte deinen Standort gerade nicht bestimmen.'}),
-    {enableHighAccuracy:true,timeout:12000,maximumAge:60000})})}
+  const ok=p=>res({lat:p.coords.latitude,lng:p.coords.longitude});
+  const fail=err=>{track('standort_fehler',{code:err&&err.code||0});res({error:err&&err.code===1
+    ?'Dein Handy oder Safari gibt den Standort für diese Seite nicht frei. Beim iPhone in Safari: links in der Adresszeile auf „aA“ (bzw. das Symbol) tippen → Website-Einstellungen → Standort → „Erlauben“ oder „Fragen“. Außerdem: Einstellungen → Apps → Safari → Standort → „Fragen“. Danach die Seite neu laden.'
+    :'Ich konnte deinen Standort gerade nicht bestimmen, z. B. drinnen oder ohne GPS-Empfang. Such den Ort einfach oder zeig ihn auf der Karte.'})};
+  // Erst genau versuchen; klappt das nicht (kein GPS, Zeitüberschreitung), ungenauer nochmal
+  navigator.geolocation.getCurrentPosition(ok,err=>{if(err&&err.code===1)return fail(err);
+    navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:false,timeout:15000,maximumAge:300000})},
+    {enableHighAccuracy:true,timeout:10000,maximumAge:60000})})}
 
 /* ================= Karte zum Entdecken (MapLibre, OpenStreetMap über OpenFreeMap) ================= */
 let MAP=null,MAPOK=false,pins=[],tapMarker=null,mapSpot=null;
@@ -310,7 +315,7 @@ function render1(){const has=!!W.place;
   $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').classList.toggle('wait',!has);
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
   $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
-  document.querySelector('#w1-pick label.opt.main').hidden=!!(W.photo&&!has);
+  document.querySelector('#w1-pick label.opt.main').hidden=!!(W.photo&&!has);$('w1-libopt').hidden=!!(W.photo&&!has);
   if(!has)return;
   $('w1-name').textContent=W.place.name||`Ort in ${W.place.o}`;$('w1-area').textContent=`${W.place.o} · ${BZN[W.place.b]}`;
   $('w1-img').hidden=!W.photo;if(W.photo)$('w1-img').src=W.photo;
@@ -342,17 +347,21 @@ $('w1-loc').addEventListener('click',async()=>{W.msg1='Einen Moment, ich suche d
   if(p.error){W.msg1='';render1();notice(p.error+' Bis dahin: Such den Ort einfach mit der Suche.');return}
   await setPlace(p.lat,p.lng,'');if(W&&!W.place){W.msg1='Du bist gerade nicht in Bonn. Such den Ort einfach hier unten.';render1()}});
 $('w1-change').addEventListener('click',()=>{W.place=null;W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),100)});
-$('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
+async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
   const gps=await exifGps(f).catch(()=>null);
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
-  track('foto_hinzugefuegt');
+  track('foto_hinzugefuegt',{quelle:lib?'mediathek':'kamera'});
   W.vision=null;W.before=null;
   if(W.place){render1();toast('Foto ist drin');return}
   if(gps){await ensureGeo();if(whereIs(gps.lat,gps.lng)){await setPlace(gps.lat,gps.lng,'');if(W&&W.place){track('ort_aus_foto');toast('Ort aus dem Foto übernommen');return}}}
+  // Ein Foto aus der Mediathek kann woanders entstanden sein: dann nicht den aktuellen Standort nehmen
+  if(lib){W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),200);return}
   W.msg1='Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
-  W.msg1='';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)});
+  W.msg1='';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)}
+$('photo-in').addEventListener('change',e=>onPhoto(e,false));
+$('photo-lib').addEventListener('change',e=>onPhoto(e,true));
 $('w1-next').addEventListener('click',()=>{if(W.place)return goStep(2);
   track('weiter_ohne_ort',{mit_foto:!!W.photo});
   W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …), nimm deinen Standort oder zeig ihn auf der Karte.'

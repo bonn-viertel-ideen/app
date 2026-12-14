@@ -444,3 +444,7 @@ header.top #sharebtn{margin-right:0}
 .invite{background:var(--deep);color:#fff;border-radius:20px;padding:16px;margin:16px 0}
 .invite p{margin:6px 0 12px;font-size:14px;color:rgba(255,255,255,.85)}
 .invite .btn{width:100%;background:var(--neon);color:var(--deep)}
+
+/* hidden gilt immer, auch wenn eine Klasse display setzt */
+[hidden]{display:none!important}
+#w1-addlib svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px}
