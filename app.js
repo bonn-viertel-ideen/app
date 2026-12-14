@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214g',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214h',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -145,7 +145,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -307,7 +307,7 @@ $('stepper').addEventListener('click',e=>{const li=e.target.closest('li.done');i
 /* Schritt 1: Ort */
 let PMAP=null,pMarker=null;
 function render1(){const has=!!W.place;
-  $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').disabled=!has;
+  $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').classList.toggle('wait',!has);
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
   $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
   document.querySelector('#w1-pick label.opt.main').hidden=!!(W.photo&&!has);
@@ -343,15 +343,37 @@ $('w1-loc').addEventListener('click',async()=>{W.msg1='Einen Moment, ich suche d
   await setPlace(p.lat,p.lng,'');if(W&&!W.place){W.msg1='Du bist gerade nicht in Bonn. Such den Ort einfach hier unten.';render1()}});
 $('w1-change').addEventListener('click',()=>{W.place=null;W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),100)});
 $('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
+  const gps=await exifGps(f).catch(()=>null);
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
   track('foto_hinzugefuegt');
   W.vision=null;W.before=null;
   if(W.place){render1();toast('Foto ist drin');return}
+  if(gps){await ensureGeo();if(whereIs(gps.lat,gps.lng)){await setPlace(gps.lat,gps.lng,'');if(W&&W.place){track('ort_aus_foto');toast('Ort aus dem Foto übernommen');return}}}
   W.msg1='Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
   W.msg1='';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)});
-$('w1-next').addEventListener('click',()=>goStep(2));
+$('w1-next').addEventListener('click',()=>{if(W.place)return goStep(2);
+  track('weiter_ohne_ort',{mit_foto:!!W.photo});
+  W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …), nimm deinen Standort oder zeig ihn auf der Karte.'
+    :'Wähl zuerst einen Ort: Mach ein Foto, nimm deinen Standort, such den Ort oder zeig ihn auf der Karte.';
+  render1();$('w1-msg').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('w1-q').focus({preventScroll:true}),350)});
+$('w1-map').addEventListener('click',async()=>{const c=MAP&&MAPOK?MAP.getCenter():{lat:50.7353,lng:7.1022};
+  await setPlace(c.lat,c.lng,'');if(W&&W.place){W.msg1='Zieh den Pin an die Stelle, an der deine Idee entstehen soll.';render1()}});
+// GPS aus den Foto-Daten (JPEG/EXIF), falls das Handy sie mitschickt
+async function exifGps(f){if(!/jpe?g/i.test(f.type||'')&&!/\.jpe?g$/i.test(f.name||''))return null;
+  const v=new DataView(await f.slice(0,131072).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return null;
+  let o=2;while(o+4<v.byteLength){const m=v.getUint16(o),len=v.getUint16(o+2);
+    if(m===0xFFE1&&v.getUint32(o+4)===0x45786966){const t=o+10,le=v.getUint16(t)===0x4949;
+      const u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le);
+      const ifd=p=>{const n=u16(p),r={};for(let k=0;k<n;k++){const e=p+2+k*12;r[u16(e)]={type:u16(e+2),count:u32(e+4),val:e+8}}return r};
+      const ifd0=ifd(t+u32(t+4));const g=ifd0[0x8825];if(!g)return null;const gi=ifd(t+u32(g.val));
+      const rat=(e)=>{const p=t+u32(e.val);const r=i=>u32(p+i*8)/(u32(p+i*8+4)||1);return r(0)+r(1)/60+r(2)/3600};
+      if(!gi[2]||!gi[4])return null;let lat=rat(gi[2]),lng=rat(gi[4]);
+      const ch=e=>e?String.fromCharCode(v.getUint8(e.val)):'';if(ch(gi[1])==='S')lat=-lat;if(ch(gi[3])==='W')lng=-lng;
+      return isFinite(lat)&&isFinite(lng)&&(lat||lng)?{lat,lng}:null}
+    if((m&0xFF00)!==0xFF00)break;o+=2+len}
+  return null}
 function loadPhoto(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
     c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,1024,768);URL.revokeObjectURL(url);
