@@ -266,6 +266,8 @@ let PMAP=null,pMarker=null;
 function render1(){const has=!!W.place;
   $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').disabled=!has;
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
+  $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
+  document.querySelector('#w1-pick label.opt.main').hidden=!!(W.photo&&!has);
   if(!has)return;
   $('w1-name').textContent=W.place.name||`Ort in ${W.place.o}`;$('w1-area').textContent=`${W.place.o} · ${BZN[W.place.b]}`;
   $('w1-img').hidden=!W.photo;if(W.photo)$('w1-img').src=W.photo;
@@ -300,10 +302,10 @@ $('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.targ
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();return}
   W.vision=null;W.before=null;
   if(W.place){render1();toast('Foto ist drin');return}
-  W.msg1='Foto ist drin. Ich suche, wo du bist …';render1();
+  W.msg1='Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
-  W.msg1='Foto ist drin. Wo hast du es gemacht? Such den Ort hier unten.';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)});
+  W.msg1='';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)});
 $('w1-next').addEventListener('click',()=>goStep(2));
 function loadPhoto(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;

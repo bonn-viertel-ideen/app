@@ -396,3 +396,8 @@ details.redo .row2 .btn{flex:1}
   .map{height:calc(100dvh - 150px)}
   .vstage{max-height:60dvh;aspect-ratio:auto;height:60dvh}
 }
+.photoready{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px;margin:0 0 12px;border:2px solid var(--pri)}
+.photoready img{width:96px;height:72px;object-fit:cover;border-radius:10px;flex:none}
+.photoready b{display:block}
+.photoready small{color:var(--mute);font-size:13px}
+.opt[hidden]{display:none}
