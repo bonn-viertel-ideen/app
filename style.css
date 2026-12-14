@@ -458,3 +458,8 @@ header.top #sharebtn{margin-right:0}
 .po-btn+.po-btn{background:rgba(255,255,255,.14);color:#fff}
 .po-btn svg{width:20px!important;height:20px!important;color:inherit!important}
 .po-btn:active{transform:scale(.98)}
+
+.mission{background:var(--card);border-radius:16px;padding:14px 16px;margin:4px 0 14px}
+.mission h4{margin:0 0 6px;font-size:16px}
+.mission p{margin:0 0 8px;font-size:14.5px;line-height:1.45}
+.mission .btn{margin-top:4px}

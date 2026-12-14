@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214o',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214p',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -149,7 +149,7 @@ const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
-  'd-share':'idee_teilen_detail','fb-new':'feedback_oeffnen','fb-go':'feedback_senden','fb-mic':'mikrofon_feedback','inv-go':'app_empfehlen_meine','gonew':'idee_starten_meine',
+  'd-share':'idee_teilen_detail','fb-new':'feedback_oeffnen','in-fb':'feedback_aus_so_gehts','fb-go':'feedback_senden','fb-mic':'mikrofon_feedback','inv-go':'app_empfehlen_meine','gonew':'idee_starten_meine',
   'rec-ok':'aufnahme_fertig','rec-x':'aufnahme_abbrechen','qu-go':'verwerfen_bestaetigt','qu-x':'verwerfen_abgebrochen','notice-ok':'hinweis_ok'};
 document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;
   let el=t.closest('[id]'),name=el&&CLICKS[el.id];
@@ -175,6 +175,7 @@ function show(n,opt={}){
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='neu')startIdea(null);else show(g)});
 $('infobtn').addEventListener('click',()=>openSheet('info'));
+$('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeout(()=>$('fb-new').click(),250)});
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
@@ -687,7 +688,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214o';
+const APPV='20261214p';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
