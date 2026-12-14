@@ -6,13 +6,23 @@
 <meta name="theme-color" content="#0b3c46">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Viertel">
-<meta name="description" content="Ideen für dein Viertel in Bonn gestalten, teilen und unterstützen.">
+<meta name="description" content="Wie könnte diese Ecke in Bonn aussehen? Foto machen, erzählen, und eine KI zeigt dir, wie es aussehen könnte. Ideen teilen und gemeinsam unterstützen.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bau dir dein Viertel">
+<meta property="og:title" content="Bau dir dein Viertel: Ideen für Bonn">
+<meta property="og:description" content="Foto machen, erzählen, und eine KI zeigt dir, wie deine Ecke in Bonn aussehen könnte. Mach mit!">
+<meta property="og:url" content="https://baudirdeinviertel.de/">
+<meta property="og:image" content="https://baudirdeinviertel.de/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
 <title>Bau dir dein Viertel</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214c">
+<link rel="stylesheet" href="style.css?v=20261214d">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -54,6 +64,8 @@
       <h2 id="ttl">Bau dir dein Viertel</h2>
       <span class="sp"></span>
       <span class="pill" id="pill" hidden>Beta</span>
+      <button class="info" id="sharebtn" aria-label="App weiterempfehlen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
+      <button class="info" id="infobtn" aria-label="So geht's"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
       <button class="info" id="closebtn" hidden aria-label="Abbrechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <ol class="stepper" id="stepper" hidden>
@@ -198,6 +210,17 @@
 
       <section class="scr" id="s-idee"><div id="detail"></div></section>
       <section class="scr" id="s-meine"><div id="mine"></div></section>
+
+      <section class="scr" id="s-feedback">
+        <div class="fbhead">
+          <span class="betab">Beta</span>
+          <h2>Hilf mit, die App besser zu machen</h2>
+          <p>Was nervt, was fehlt, was gefällt dir? Alle sehen das Feedback und können es mit „Ich auch“ unterstützen. Das Projektteam antwortet hier.</p>
+          <button class="btn main" id="fb-new">Feedback geben</button>
+        </div>
+        <div class="chips" id="fb-sort"></div>
+        <div id="fb-list"><p class="note">Lade Feedback …</p></div>
+      </section>
     </main>
     <div class="recbar" id="recbar" hidden>
       <span class="lvl" id="lvl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="rec-m"><span class="rec-s" id="rec-s">Ich höre zu und schreibe gleich mit</span><b id="rec-t">0:00</b></span>
@@ -207,8 +230,8 @@
       <button data-go="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Karte</button>
       <button data-go="ideen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideen</button>
       <button class="plus" data-go="neu" aria-label="Neue Idee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button data-go="feedback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/><path d="M9 10.5h6" stroke-linecap="round"/></svg>Feedback</button>
       <button data-go="meine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Meine</button>
-      <button data-go="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>So geht's</button>
     </nav>
     <div class="scrim" id="scrim"></div>
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
@@ -219,6 +242,22 @@
       <p class="note">Etwas ist kaputt? Das geht am schnellsten über den Mängelmelder der Stadt Bonn: anliegen.bonn.de</p>
       <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
+    </div>
+    <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
+      <div class="grab"></div>
+      <h3 id="fb-t">Dein Feedback</h3>
+      <p class="lead">Worum geht es?</p>
+      <div class="chips" id="fb-kind"></div>
+      <div class="inrow"><label for="fb-body" class="vh">Dein Feedback</label><textarea id="fb-body" maxlength="800" placeholder="Was ist dir aufgefallen? Tippen oder aufs Mikrofon tippen."></textarea><button type="button" class="btn mic" id="fb-mic" aria-label="Einsprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+      <label for="fb-name" class="vh">Vorname</label><input class="t" id="fb-name" maxlength="30" placeholder="Dein Vorname (freiwillig, wird angezeigt)">
+      <label class="check"><input type="checkbox" id="fb-upd"><span>Halt mich auf dem Laufenden, wenn sich dazu etwas tut</span></label>
+      <label class="check"><input type="checkbox" id="fb-con"><span>Ihr dürft mich zu meinem Feedback kontaktieren</span></label>
+      <div id="fb-mailbox" hidden>
+        <label for="fb-mail" class="vh">E-Mail</label><input class="t" id="fb-mail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Deine E-Mail-Adresse">
+        <p class="note">Nicht öffentlich. Nur das Projektteam sieht sie und nutzt sie nur dafür. Du kannst jederzeit die Löschung verlangen.</p>
+      </div>
+      <p class="err" id="fb-err"></p>
+      <div class="row"><button class="btn sec" id="fb-x">Abbrechen</button><button class="btn main" id="fb-go">Abschicken</button></div>
     </div>
     <div class="sheet" id="rep" role="dialog" aria-labelledby="rep-t">
       <div class="grab"></div>
@@ -239,7 +278,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261214c"></script>
-<script src="app.js?v=20261214c"></script>
+<script src="config.js?v=20261214d"></script>
+<script src="app.js?v=20261214d"></script>
 </body>
 </html>

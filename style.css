@@ -401,3 +401,36 @@ details.redo .row2 .btn{flex:1}
 .photoready b{display:block}
 .photoready small{color:var(--mute);font-size:13px}
 .opt[hidden]{display:none}
+
+/* ===== Feedback, Weiterempfehlen ===== */
+body.wiz #sharebtn,body.wiz #infobtn{display:none}
+header.top .info+.info{margin-left:2px}
+header.top #sharebtn{margin-right:0}
+.sheet{max-height:92%;overflow-y:auto}
+.recbar{z-index:46}
+.fbhead{background:var(--deep);color:#fff;border-radius:20px;padding:16px;margin:0 0 14px}
+.fbhead h2{font-size:22px;margin:8px 0 6px}
+.fbhead p{margin:0 0 14px;font-size:14px;color:rgba(255,255,255,.85)}
+.fbhead .btn{width:100%;background:var(--neon);color:var(--deep)}
+.betab{display:inline-block;background:var(--neon);color:var(--deep);font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px}
+.fb{background:var(--card);border-radius:18px;padding:12px 14px;margin:0 0 12px}
+.fb-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fk{font-size:13px;font-weight:800}
+.fst{font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--chip)}
+.fst.s2{background:#ffe8a3;color:#5c4400}.fst.s3{background:var(--neon);color:var(--deep)}
+.fb>p{margin:6px 0 4px;white-space:pre-wrap}
+.fb-meta{font-size:13px;color:var(--mute)}
+.fb-ans{background:var(--bg);border-left:4px solid var(--pri);border-radius:10px;padding:8px 12px;margin:10px 0 0}
+.fb-ans b{font-size:13px;color:var(--pri)}
+.fb-ans p{margin:2px 0 0;font-size:15px}
+.vote{margin-top:10px;min-height:40px;padding:6px 14px;border-radius:99px;background:var(--bg);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;border:2px solid var(--line)}
+.vote span{font-variant-numeric:tabular-nums;color:var(--mute)}
+.vote.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.vote.on span{color:var(--neon)}
+.check{display:flex;gap:10px;align-items:flex-start;margin:12px 2px 0;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
+#fbsheet .inrow{margin:4px 0 10px}
+#fb-mailbox .t{margin-top:10px}
+.invite{background:var(--deep);color:#fff;border-radius:20px;padding:16px;margin:16px 0}
+.invite p{margin:6px 0 12px;font-size:14px;color:rgba(255,255,255,.85)}
+.invite .btn{width:100%;background:var(--neon);color:var(--deep)}

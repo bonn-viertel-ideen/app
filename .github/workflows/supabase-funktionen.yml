@@ -1,11 +1,12 @@
-# Aktualisiert die Supabase-Funktionen (begleiter, foto-ki, sprache) automatisch,
-# sobald sich ihr Code im Ordner supabase/functions ändert.
+# Aktualisiert automatisch, sobald sich etwas in supabase/ ändert:
+# 1. Datenbank-Änderungen aus supabase/migrations (alle Dateien sind mehrfach ausführbar)
+# 2. die Supabase-Funktionen (begleiter, foto-ki, sprache, projekt)
 # Braucht das Repository-Secret SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
 name: Supabase-Funktionen aktualisieren
 on:
   push:
     branches: [main]
-    paths: ['supabase/functions/**', '.github/workflows/supabase-funktionen.yml']
+    paths: ['supabase/functions/**', 'supabase/migrations/**', '.github/workflows/supabase-funktionen.yml']
   workflow_dispatch:
 concurrency: supabase-funktionen
 jobs:
@@ -19,9 +20,19 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: Datenbank-Änderungen ausführen
+        run: |
+          for f in supabase/migrations/*.sql; do
+            echo "== $f"
+            code=$(jq -Rs '{query: .}' "$f" | curl -s -o out.json -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+            cat out.json; echo
+            if [ "$code" -ge 300 ]; then echo "Fehler $code in $f"; exit 1; fi
+          done
       - name: Funktionen hochladen
         run: |
-          for f in begleiter foto-ki sprache; do
+          for f in begleiter foto-ki sprache projekt; do
             echo "== $f"
             supabase functions deploy "$f" --project-ref "$PROJECT" --no-verify-jwt --use-api
           done

@@ -25,9 +25,9 @@ const uid=()=>(crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)
 
 /* Gerätespeicher */
 const LS='bvi-app-v1';
-let me={device:'',mine:[],rated:{},reported:[],photos:{},demo:null};
+let me={device:'',mine:[],rated:{},reported:[],photos:{},demo:null,fvoted:{}};
 try{const r=localStorage.getItem(LS);if(r)me=Object.assign(me,JSON.parse(r))}catch(e){}
-if(!me.device)me.device=uid();
+if(!me.device)me.device=uid();if(!me.fvoted)me.fvoted={};
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -68,6 +68,11 @@ const api={
     const h=H();h['Content-Type']=type;h['x-device']=me.device;
     const r=await fetch(`${U}/functions/v1/sprache`,{method:'POST',headers:h,body:blob});
     const j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Error(j&&j.error||'Die Spracheingabe ist gerade nicht erreichbar. Tipp deine Antwort einfach ein.');return j.text||''},
+  async feedbacks(){if(!LIVE)return [];return (await rest('feedback_public?select=*&order=created_at.desc&limit=300')).map(f=>({...f,created_at:Date.parse(f.created_at)}))},
+  async sendFeedback(f){if(!LIVE)throw new Error('Im Demo-Modus geht kein Feedback.');
+    const r=await fetch(`${U}/rest/v1/rpc/submit_feedback`,{method:'POST',headers:H(),body:JSON.stringify({p_id:f.id,p_kind:f.kind,p_body:f.body,p_name:f.name||null,p_device:me.device,p_email:f.email||null,p_updates:!!f.updates,p_contact:!!f.contact})});
+    if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j&&j.message&&/Heute/.test(j.message)?j.message:'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.')}},
+  async voteFeedback(id){return rest('rpc/vote_feedback',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device})})},
   async chat(messages){
     if(!LIVE)return demoChat(messages);
     const r=await fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({messages})});
@@ -120,25 +125,27 @@ const starRow=i=>`<span class="stars"><svg viewBox="0 0 24 24"><use href="#star"
 const ago=t=>{const d=Math.floor((Date.now()-t)/day);return d<=0?'heute':d===1?'gestern':`vor ${d} Tagen`};
 
 /* ================= Navigation ================= */
-const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ideen aus Bonn',idee:'Idee',meine:'Meine Ideen'};
+const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ideen aus Bonn',idee:'Idee',meine:'Meine Ideen',feedback:'Feedback'};
 let cur='',prev='karte',sortBy='beliebt',IDEAS=[],openId=null,W=null;
 function show(n,opt={}){
   if(cur&&cur!==n&&!['idee','neu','ok'].includes(cur))prev=cur;
   cur=n;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id==='s-'+n));
   $('ttl').textContent=TT[n];
   const wiz=n==='neu';document.body.classList.toggle('wiz',wiz);
-  $('stepper').hidden=!wiz;$('closebtn').hidden=!wiz;$('pill').hidden=wiz;
+  $('stepper').hidden=!wiz;$('closebtn').hidden=!wiz;$('pill').hidden=wiz;$('sharebtn').hidden=wiz;$('infobtn').hidden=wiz;
   $('back').hidden=!(n==='idee'||wiz);$('logo').style.display=$('back').hidden?'':'none';
   document.querySelectorAll('#tabs [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===n));
   closeSheets();if(!opt.keepScroll)$('main').scrollTop=0;
-  if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();
+  if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
   const h=n==='idee'?'idee-'+openId:n==='neu'?'':n;
   if(h&&location.hash!=='#'+h)history.replaceState(null,'','#'+h)}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
-  if(g==='neu')startIdea(null);else if(g==='info')openSheet('info');else show(g)});
+  if(g==='neu')startIdea(null);else show(g)});
+$('infobtn').addEventListener('click',()=>openSheet('info'));
+$('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit'];
+const SHEETS=['info','rep','quit','fbsheet'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -542,17 +549,64 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
     if(repTarget.kind==='comment')loadComments(openId)}catch(err){toast('Melden hat nicht geklappt')}});
 
 
+/* ================= App weiterempfehlen ================= */
+async function shareApp(){const url='https://baudirdeinviertel.de';
+  const text=`Hey, kennst du schon „Bau dir dein Viertel“? Da kannst du Ideen für Ecken in Bonn sammeln: Foto machen, erzählen, was dich stört oder was du dir wünschst, und eine KI zeigt dir, wie es aussehen könnte. Schau mal rein und mach mit:\n${url}`;
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast('Einladung kopiert, ab in den Chat!')}catch(e){toast(url)}}
+
+/* ================= Feedback ================= */
+const FK={idee:['💡','Idee'],problem:['🐞','Problem'],lob:['❤️','Lob'],sonstiges:['💬','Sonstiges']};
+const FS=['Neu','Angeschaut','In Arbeit','Umgesetzt'];
+let FBS=[],fbSort='top',fbKind='alle',fbNewKind='idee';
+async function drawFeedback(){
+  try{FBS=await api.feedbacks()}catch(e){$('fb-list').innerHTML='<p class="note">Feedback konnte nicht geladen werden.</p>';return}
+  $('fb-sort').innerHTML=[['top','Meiste Stimmen'],['neu','Neueste']].map(([k,n])=>`<button class="chip${fbSort===k?' on':''}" data-fs="${k}">${n}</button>`).join('')+
+    ['alle',...Object.keys(FK)].map(k=>`<button class="chip${fbKind===k?' on':''}" data-fk="${k}">${k==='alle'?'Alles':FK[k][0]+' '+FK[k][1]}</button>`).join('');
+  let l=FBS.filter(f=>fbKind==='alle'||f.kind===fbKind);
+  l.sort(fbSort==='top'?(a,b)=>b.votes-a.votes||b.created_at-a.created_at:(a,b)=>b.created_at-a.created_at);
+  $('fb-list').innerHTML=l.length?l.map(fbItem).join(''):'<div class="empty"><h3>Noch kein Feedback</h3><p>Sei die erste Person: Was ist dir aufgefallen?</p></div>'}
+function fbItem(f){const k=FK[f.kind]||FK.sonstiges,on=!!me.fvoted[f.id];
+  return `<article class="fb"><div class="fb-top"><span class="fk">${k[0]} ${k[1]}</span>${f.status?`<span class="fst s${f.status}">${FS[f.status]}${f.status===3?' ✓':''}</span>`:''}</div>
+  <p>${esc(f.body)}</p><div class="fb-meta">${esc(f.name||'Anonym')} · ${ago(f.created_at)}</div>
+  ${f.answer?`<div class="fb-ans"><b>Antwort vom Projektteam</b><p>${esc(f.answer)}</p></div>`:''}
+  <button class="vote${on?' on':''}" data-vote="${esc(f.id)}" aria-pressed="${on}">👍 Ich auch<span>${f.votes||0}</span></button></article>`}
+$('fb-sort').addEventListener('click',e=>{const a=e.target.closest('[data-fs]'),b=e.target.closest('[data-fk]');if(a)fbSort=a.dataset.fs;if(b)fbKind=b.dataset.fk;if(a||b)drawFeedback()});
+$('fb-list').addEventListener('click',async e=>{const b=e.target.closest('[data-vote]');if(!b)return;const id=b.dataset.vote;const f=FBS.find(x=>x.id===id);if(!f)return;
+  const was=!!me.fvoted[id];if(was)delete me.fvoted[id];else me.fvoted[id]=1;f.votes=(f.votes||0)+(was?-1:1);save();b.outerHTML=fbItem(f).match(/<button class="vote[\s\S]*<\/button>/)[0];
+  try{const now=await api.voteFeedback(id);if(now!==!was){if(now)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}}catch(err){toast('Das hat nicht geklappt');if(was)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}});
+function drawFbKinds(){$('fb-kind').innerHTML=Object.entries(FK).map(([k,v])=>`<button class="chip${fbNewKind===k?' on':''}" data-nk="${k}" aria-pressed="${fbNewKind===k}">${v[0]} ${v[1]}</button>`).join('')}
+$('fb-kind').addEventListener('click',e=>{const b=e.target.closest('[data-nk]');if(b){fbNewKind=b.dataset.nk;drawFbKinds()}});
+$('fb-new').addEventListener('click',()=>{$('fb-err').textContent='';drawFbKinds();openSheet('fbsheet')});
+$('fb-x').addEventListener('click',closeSheets);
+const mailBox=()=>{$('fb-mailbox').hidden=!($('fb-upd').checked||$('fb-con').checked)};
+$('fb-upd').addEventListener('change',mailBox);$('fb-con').addEventListener('change',mailBox);
+$('fb-mic').addEventListener('click',()=>record($('fb-mic'),t=>{const a=$('fb-body');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,800)}));
+let fbSending=false;
+$('fb-go').addEventListener('click',async()=>{if(fbSending)return;const body=$('fb-body').value.trim();
+  if(body.length<3){$('fb-err').textContent='Schreib kurz, was dir aufgefallen ist.';return}
+  const upd=$('fb-upd').checked,con=$('fb-con').checked,mail=$('fb-mail').value.trim();
+  if((upd||con)&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){$('fb-err').textContent='Bitte gib eine gültige E-Mail-Adresse an, oder nimm die Haken raus.';return}
+  fbSending=true;$('fb-go').textContent='Wird gesendet …';$('fb-err').textContent='';
+  try{await api.sendFeedback({id:uid(),kind:fbNewKind,body,name:$('fb-name').value.trim(),email:upd||con?mail:'',updates:upd,contact:con});
+    $('fb-body').value='';$('fb-upd').checked=false;$('fb-con').checked=false;$('fb-mail').value='';mailBox();closeSheets();
+    toast('Danke für dein Feedback!');fbSort='neu';fbKind='alle';if(cur==='feedback')drawFeedback();else show('feedback')}
+  catch(err){$('fb-err').textContent=err.message}
+  finally{fbSending=false;$('fb-go').textContent='Abschicken'}});
+
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
   $('mine').innerHTML=l.length?l.map(card).join('')+'<p class="note">Welche Ideen deine sind, merkt sich nur dieses Gerät.</p>':
   '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Mach ein Foto von einer Ecke, die dich stört, oder such einen Ort. Der Begleiter hilft dir weiter.</p><button class="btn main" id="gonew" style="margin-top:8px">Idee starten</button></div>';
+  $('mine').innerHTML+='<div class="invite"><b>Mehr Ideen, mehr Wirkung</b><p>Lad Nachbarn, Freunde oder deine Familie ein, mitzumachen. Je mehr mitmachen, desto mehr Gewicht haben die Ideen.</p><button class="btn main" id="inv-go">App weiterempfehlen</button></div>';
+  $('inv-go').addEventListener('click',()=>shareApp());
   const g=$('gonew');if(g)g.addEventListener('click',()=>startIdea(null))}
 
 /* ================= Start ================= */
 function route(){const h=location.hash.slice(1);
   if(h.startsWith('idee-'))return openIdea(h.slice(5));
   if(h==='neu'||h==='begleiter'){if(cur!=='neu')startIdea(null);return}
-  if(['ideen','meine','karte'].includes(h)){if(h!==cur)show(h);return}
+  if(['ideen','meine','karte','feedback'].includes(h)){if(h!==cur)show(h);return}
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b3c46">
+<title>Projekt-Übersicht · Bau dir dein Viertel</title>
+<style>
+:root{color-scheme:light;--deep:#0b3c46;--pri:#0e6470;--neon:#c6f432;--card:#eef4f4;--line:#d6e2e2;--mute:#55696e;--err:#e0315b}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;color:#0d1f24;background:#fff}
+header{background:var(--deep);color:#fff;padding:16px 18px}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:13px;opacity:.8}
+main{max-width:860px;margin:0 auto;padding:16px}
+.login{max-width:420px;margin:40px auto;background:var(--card);border-radius:18px;padding:18px}
+input,textarea,select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px;font-weight:700}
+.main{background:var(--pri);color:#fff}.sec{background:#e3eded}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 18px}
+.tile{background:var(--card);border-radius:16px;padding:12px}
+.tile b{display:block;font-size:28px;line-height:1.1}
+.tile small{color:var(--mute)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.tabs button{background:#e3eded;border-radius:99px;padding:6px 14px;font-size:14px}
+.tabs button.on{background:var(--deep);color:#fff}
+.fb{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.fb.hid{opacity:.5}
+.top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute)}
+.top b{color:#0d1f24}
+.kind{font-weight:800;color:#0d1f24}
+.votes{background:var(--neon);color:var(--deep);border-radius:99px;padding:1px 9px;font-weight:800}
+.fb p{margin:6px 0;white-space:pre-wrap}
+.contact{background:#fff7d6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row select{width:auto}
+.ok{color:var(--pri);font-size:13px;font-weight:700}
+.err{color:var(--err);font-weight:700}
+h2{font-size:18px;margin:26px 0 10px}
+.idea{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.idea img{width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card)}
+.idea span{flex:1;min-width:0}
+.idea small{color:var(--mute);display:block}
+a{color:var(--pri)}
+</style>
+</head>
+<body>
+<header><h1>Projekt-Übersicht</h1><p>Bau dir dein Viertel · nur für das Projektteam</p></header>
+<main id="m">
+  <form class="login" id="login">
+    <p><b>Passwort</b> (das du bei Supabase als ADMIN_KEY hinterlegt hast)</p>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
+    <button class="main" style="width:100%">Anmelden</button>
+    <p class="err" id="lerr"></p>
+  </form>
+</main>
+<script src="config.js"></script>
+<script>
+(()=>{
+const CFG=window.BVI_CONFIG,U=CFG.supabaseUrl,K=CFG.supabaseAnonKey;
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KIND={idee:'💡 Idee',problem:'🐞 Problem',lob:'❤️ Lob',sonstiges:'💬 Sonstiges'};
+const ST=['Neu','Angeschaut','In Arbeit','Umgesetzt'];
+let pw=localStorage.getItem('bvi-admin')||sessionStorage.getItem('bvi-admin')||'',D=null,tab='offen';
+const call=async(method,body)=>{const r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({error:'Keine Antwort'}));if(!r.ok)throw Object.assign(new Error(j.error||'Fehler'),{status:r.status});return j};
+const date=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function load(){try{D=await call('GET');render()}catch(e){if(e.status===401){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');pw='';loginForm('Falsches Passwort.')}else $('m').innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+function loginForm(msg){location.reload()}
+$('login').addEventListener('submit',e=>{e.preventDefault();pw=$('pw').value;($('keep').checked?localStorage:sessionStorage).setItem('bvi-admin',pw);load()});
+function mailto(f){const c=f.contact;const sub='Dein Feedback zu „Bau dir dein Viertel“';
+  const body=`Hallo${f.name?' '+f.name:''},\n\ndanke für dein Feedback:\n„${f.body}“\n\n${f.answer?'Unsere Antwort: '+f.answer+'\n\n':''}Viele Grüße\nKarin von „Bau dir dein Viertel“\nhttps://baudirdeinviertel.de`;
+  return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`}
+function render(){const s=D.stats;
+  const list=D.feedback.filter(f=>tab==='alle'?true:tab==='offen'?!f.hidden&&f.status<3&&!f.answer:tab==='kontakt'?!!f.contact:tab==='aus'?f.hidden:true)
+    .sort((a,b)=>tab==='offen'?b.votes-a.votes||Date.parse(b.created_at)-Date.parse(a.created_at):Date.parse(b.created_at)-Date.parse(a.created_at));
+  const byKind=Object.keys(KIND).map(k=>`${KIND[k]} ${D.feedback.filter(f=>f.kind===k).length}`).join(' · ');
+  $('m').innerHTML=`<div class="tiles">
+    <div class="tile"><b>${s.ideen}</b><small>Ideen (${s.ideen7} diese Woche)</small></div>
+    <div class="tile"><b>${s.bewertungen}</b><small>Bewertungen</small></div>
+    <div class="tile"><b>${s.kommentare}</b><small>Kommentare</small></div>
+    <div class="tile"><b>${s.feedback}</b><small>Feedback (${s.feedback7} diese Woche)</small></div>
+    <div class="tile"><b>${s.kontakte}</b><small>möchten Kontakt / Updates</small></div></div>
+    <p style="font-size:14px;color:var(--mute);margin:-6px 0 14px">${byKind}</p>
+    <div class="tabs">${[['offen','Offen'],['kontakt','Mit Kontaktwunsch'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}<button data-reload style="margin-left:auto">↻ Neu laden</button></div>
+    ${list.map(f=>`<div class="fb${f.hidden?' hid':''}" data-id="${f.id}">
+      <div class="top"><span class="kind">${KIND[f.kind]||f.kind}</span><span class="votes">👍 ${f.votes}</span><span>${esc(f.name||'Anonym')}</span><span>${date(f.created_at)}</span></div>
+      <p>${esc(f.body)}</p>
+      ${f.contact?`<div class="contact">✉️ <b>${esc(f.contact.email)}</b> · ${[f.contact.wants_updates?'möchte informiert werden':'',f.contact.wants_contact?'darf kontaktiert werden':''].filter(Boolean).join(', ')} · <a href="${mailto(f)}">E-Mail schreiben</a></div>`:''}
+      <textarea data-ans placeholder="Öffentliche Antwort (erscheint unter dem Feedback in der App)">${esc(f.answer||'')}</textarea>
+      <div class="row"><select data-st>${ST.map((n,i)=>`<option value="${i}"${f.status===i?' selected':''}>${n}</option>`).join('')}</select>
+        <button class="main" data-save>Speichern</button><button class="sec" data-hide>${f.hidden?'Wieder einblenden':'Ausblenden'}</button><span class="ok" data-ok></span></div></div>`).join('')||'<p>Hier ist gerade nichts.</p>'}
+    <h2>Neueste Ideen</h2>
+    ${D.ideas.map(i=>`<div class="idea"${i.hidden?' style="opacity:.5"':''}>${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'<img alt="">'}<span><b>${esc(i.title)}</b><small>${esc(i.place_name||'')} ${esc(i.ortsteil||'')} · ${date(i.created_at)}${i.report_count?` · ⚠️ ${i.report_count}× gemeldet`:''}</small></span>
+      <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button></div>`).join('')||'<p>Noch keine Ideen.</p>'}
+    <p style="margin-top:30px;font-size:13px"><button class="sec" data-logout>Abmelden</button></p>`}
+document.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  if('reload' in t.dataset){load();return}
+  if('logout' in t.dataset){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');location.reload();return}
+  const box=t.closest('.fb');
+  if(box&&('save' in t.dataset||'hide' in t.dataset)){const id=box.dataset.id,f=D.feedback.find(x=>x.id===id);
+    const body='save' in t.dataset?{feedback:id,answer:box.querySelector('[data-ans]').value,status:+box.querySelector('[data-st]').value}:{feedback:id,hidden:!f.hidden};
+    try{await call('POST',body);Object.assign(f,'save' in t.dataset?{answer:body.answer.trim()||null,status:body.status}:{hidden:body.hidden});
+      if('save' in t.dataset){box.querySelector('[data-ok]').textContent='Gespeichert ✓';if(f.contact&&f.contact.wants_updates&&f.answer)box.querySelector('[data-ok]').innerHTML+=` · <a href="${mailto(f)}">Person per E-Mail informieren</a>`}else render()}
+    catch(err){alert(err.message)}return}
+  if(t.dataset.ihide){try{await call('POST',{idea:t.dataset.ihide,hidden:t.dataset.h!=='1'});load()}catch(err){alert(err.message)}}});
+if(pw)load();
+})();
+</script>
+</body>
+</html>
