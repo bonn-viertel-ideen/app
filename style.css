@@ -463,3 +463,14 @@ header.top #sharebtn{margin-right:0}
 .mission h4{margin:0 0 6px;font-size:16px}
 .mission p{margin:0 0 8px;font-size:14.5px;line-height:1.45}
 .mission .btn{margin-top:4px}
+
+/* Bürgerantrag */
+.antrag ol{margin:6px 0 12px;padding-left:20px;font-size:14.5px;line-height:1.45}
+.antrag ol li{margin:0 0 6px}
+.antrag h4{margin:16px 0 6px;font-size:16px}
+.antrag textarea{width:100%;min-height:210px;font:inherit;font-size:14px;line-height:1.4;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)}
+.antrag .btn{width:100%;margin-top:8px;display:block;text-align:center;text-decoration:none}
+.antrag .done{background:var(--card);border-left:4px solid var(--neon);border-radius:12px;padding:10px 14px;margin:8px 0}
+.antrag .warn{background:var(--card);border-left:4px solid var(--pri);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
+.abox .btn{width:100%;margin-top:8px}
+.abox .done{color:var(--ink);font-weight:700}

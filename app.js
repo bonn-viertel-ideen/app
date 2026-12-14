@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214p',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214q',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -63,6 +63,8 @@ const api={
   async comment(id,name,body){
     if(LIVE)return rest('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({idea_id:id,name:name||null,body,device:me.device})});
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
+  async markAntrag(id,done){return rest('rpc/mark_antrag',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_done:done})})},
+  async setAntragResult(id,text){return rest('rpc/set_antrag_result',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_result:text})})},
   async rate(id,stars){if(LIVE)return rest('rpc/rate_idea',{method:'POST',body:JSON.stringify({p_idea:id,p_device:me.device,p_stars:stars})})},
   async report(kind,id,reason){if(LIVE)return rest('rpc/report_item',{method:'POST',body:JSON.stringify({p_kind:kind,p_target:id,p_device:me.device,p_reason:reason})})},
   async vision(p){
@@ -179,7 +181,7 @@ $('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeo
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit','fbsheet'];
+const SHEETS=['info','rep','quit','fbsheet','antrag'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -549,6 +551,62 @@ async function share(i){if(!i)return;const url=`${location.origin}${location.pat
   if(navigator.share){try{await navigator.share({text});after();return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('Text mit Link kopiert, ab in den Chat!');after()}catch(e){toast(url)}}
 
+/* ================= Bürgerantrag (§ 24 GO NRW) ================= */
+const ANTRAG_FORM='https://formulare.bonn.de/metaform/Form-Solutions/sid/assistant/61e67f2ef5d43b481498169f';
+const ANTRAG_INFO='https://www.bonn.de/vv/produkte/buergerantrag-anregungen-und-beschwerden-gemaess-24-gemeindeordnung-nrw.php';
+function antragText(i){const l=loc(i),url=`https://baudirdeinviertel.de/#idee-${i.id}`;
+  const wo=(l.n?l.n+', ':'')+'Bonn-'+l.o;
+  return `Bürger*innenantrag nach § 24 GO NRW: ${i.title}
+
+Sehr geehrte Damen und Herren,
+
+ich beantrage, dass die Bezirksvertretung ${l.b} prüft, wie folgende Idee umgesetzt werden kann:
+
+${i.title}
+Ort: ${wo}
+${i.body?'\nWorum es geht: '+i.body+'\n':''}${(i.needs||[]).length?'Was dort heute fehlt: '+i.needs.join(', ')+'\n':''}${(i.who||[]).length?'Für wen: '+i.who.join(', ')+'\n':''}
+Die Idee ist öffentlich auf baudirdeinviertel.de zu sehen${i.ratings?` und wurde dort bisher von ${i.ratings} ${i.ratings===1?'Person':'Personen'} bewertet (im Schnitt ${(+i.stars).toFixed(1).replace('.',',')} von 5 Sternen)`:''}. Dort gibt es auch ein KI-Bild, das zeigt, wie der Ort aussehen könnte. Es ist eine Anregung, keine Planung:
+${url}
+
+Mit freundlichen Grüßen
+[Dein Vor- und Nachname]
+[Deine Anschrift]`}
+function openAntrag(i){const l=loc(i);track('antrag_geoeffnet',{eingereicht:!!i.antrag_at,bewertungen:i.ratings||0});
+  const body=$('an-body');body.className='antrag';
+  if(i.antrag_at){body.innerHTML=`<p class="done">✓ Eingereicht am ${new Date(i.antrag_at).toLocaleDateString('de-DE')}</p>
+    <h4>Was ist bei der Beratung herausgekommen?</h4>
+    <textarea id="an-res" maxlength="400" placeholder="z. B. Die Bezirksvertretung hat zugestimmt und die Verwaltung beauftragt, das zu prüfen.">${esc(i.antrag_result||'')}</textarea>
+    <p class="note">Wird öffentlich bei der Idee angezeigt. Keine Namen anderer Personen.</p>
+    <p class="err" id="an-err"></p>
+    <button class="btn main" id="an-save">Speichern</button>
+    <button class="btn ghost" id="an-undo">Vermerk „eingereicht“ zurücknehmen</button>`;
+    $('an-save').onclick=async()=>{try{await api.setAntragResult(i.id,$('an-res').value);i.antrag_result=$('an-res').value.trim()||null;track('antrag_ergebnis_eingetragen');closeSheets();renderDetail(i);toast('Gespeichert, danke!')}catch(e){$('an-err').textContent='Das hat nicht geklappt. Versuch es nochmal.'}};
+    $('an-undo').onclick=async()=>{try{await api.markAntrag(i.id,false);i.antrag_at=null;i.antrag_result=null;closeSheets();renderDetail(i)}catch(e){$('an-err').textContent='Das hat nicht geklappt.'}};
+    openSheet('antrag');return}
+  body.innerHTML=`<p class="lead" style="margin-top:0">Mit einem Bürgerantrag bringst du deine Idee offiziell in die Bonner Politik. So läuft es:</p>
+    <ol>
+      <li><b>Wer darf:</b> alle, die seit mindestens drei Monaten in Bonn wohnen. Es kostet nichts.</li>
+      <li><b>Wer berät:</b> Bei einer Idee für einen Ort meist die <b>Bezirksvertretung ${esc(l.b)}</b>, in einer öffentlichen Sitzung. Die Stadt leitet den Antrag an das zuständige Gremium weiter.</li>
+      <li><b>Wann:</b> Geht er mindestens 21 Tage vor einer Sitzung ein, kommt er in die nächste, sonst meist rund einen Monat später.</li>
+      <li><b>Du darfst ihn in der Sitzung kurz vorstellen</b>, musst aber nicht.</li>
+    </ol>
+    <p class="warn"><b>Ehrlich gesagt:</b> Beraten heißt nicht umgesetzt. Die Politik kann zustimmen, ablehnen oder den Antrag weitergeben. Er wird ohne deinen Namen im Ratsinformationssystem der Stadt veröffentlicht.${(i.ratings||0)<5?' <br><b>Tipp:</b> Teil deine Idee vorher mit Nachbarn. Mit mehr Unterstützung hat sie mehr Gewicht.':''}</p>
+    <h4>1. Text übernehmen</h4>
+    <textarea id="an-text" aria-label="Text für den Bürgerantrag">${esc(antragText(i))}</textarea>
+    <button class="btn sec" id="an-copy">Text kopieren</button>
+    <h4>2. Bei der Stadt Bonn einreichen</h4>
+    <a class="btn main" id="an-form" href="${ANTRAG_FORM}" target="_blank" rel="noopener">Zum Online-Formular der Stadt</a>
+    <p class="note">Dort gibst du Name und Anschrift an. Die gehen nur an die Stadt, nicht an uns. ${i.vision_url?`Das KI-Bild kannst du als Anhang dazulegen: <a href="${esc(i.vision_url)}" target="_blank" rel="noopener">KI-Bild öffnen</a> und speichern.`:''} Statt des Formulars geht auch eine E-Mail oder ein Brief, siehe <a href="${ANTRAG_INFO}" target="_blank" rel="noopener">Infos der Stadt Bonn</a>.</p>
+    <h4>3. Hier vermerken</h4>
+    <p class="note" style="margin-top:0">Dann sehen alle, dass deine Idee bei der Stadt liegt, und du kannst später das Ergebnis eintragen.</p>
+    <p class="err" id="an-err"></p>
+    <button class="btn main" id="an-done">Ich habe den Antrag eingereicht</button>`;
+  $('an-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('an-text').value);toast('Text kopiert');track('antrag_text_kopiert')}catch(e){$('an-text').select();toast('Markier den Text und kopier ihn')}};
+  $('an-form').onclick=()=>track('antrag_formular_geoeffnet');
+  $('an-done').onclick=async()=>{try{const t=await api.markAntrag(i.id,true);i.antrag_at=t||new Date().toISOString();track('antrag_eingereicht',{stadtbezirk:l.b,bewertungen:i.ratings||0});closeSheets();renderDetail(i);toast('Super! Jetzt sehen alle, dass deine Idee bei der Stadt liegt.')}
+    catch(e){$('an-err').textContent='Das hat nicht geklappt. Geht nur auf dem Gerät, mit dem du die Idee veröffentlicht hast.'}};
+  openSheet('antrag')}
+
 /* ================= Board ================= */
 function card(i){const l=loc(i);
   return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Vision</span>':''}</div><h3>${esc(i.title)}</h3>
@@ -584,7 +642,16 @@ async function openIdea(id){openId=id;track('idee_angesehen',{via_link:location.
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
   show('idee');renderDetail(i);loadComments(id)}
 function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
-  const tl=STEPS.map((x,k)=>`<li class="${k<=stepOf(i)?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung<small>${esc(i.answer)}</small></li>`:'');
+  const dd=t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+  const TL=[['Veröffentlicht','Die Idee ist auf der Karte und für alle sichtbar.',true],
+    ['Unterstützung sammeln',i.ratings?`${i.ratings} ${i.ratings===1?'Bewertung':'Bewertungen'} bisher. Je mehr, desto mehr Gewicht.`:'Teilen und bewerten gibt der Idee Gewicht.',i.ratings>0],
+    ['Als Bürgerantrag eingereicht',i.antrag_at?`Am ${dd(i.antrag_at)} bei der Stadt Bonn eingereicht (laut der Person, die die Idee veröffentlicht hat).`:'Wer die Idee veröffentlicht hat, kann sie als Bürgerantrag bei der Stadt Bonn einreichen.',!!i.antrag_at],
+    ['Beratung in der Politik',i.antrag_result?esc(i.antrag_result):`Meist in der Bezirksvertretung ${esc(l.b)}, in einer öffentlichen Sitzung.`,!!i.antrag_result]];
+  if(i.example)TL.splice(2,2);
+  const tl=TL.map(x=>`<li class="${x[2]?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung vom Projektteam<small>${esc(i.answer)}</small></li>`:'');
+  const abox=own&&!i.example?`<div class="box abox"><h3>Bei der Stadt einbringen</h3>${i.antrag_at
+      ?`<p class="done">✓ Als Bürgerantrag eingereicht am ${dd(i.antrag_at)}</p><p class="note">${i.antrag_result?'Ergebnis eingetragen. Danke!':'Trag hier ein, was bei der Beratung herausgekommen ist.'}</p><button class="btn sec" id="d-antrag">${i.antrag_result?'Ergebnis ändern':'Ergebnis eintragen'}</button>`
+      :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   $('detail').innerHTML=`<div class="dt"><div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div>
   ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
   ${i.vision_url?`<p class="credit">Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
@@ -597,13 +664,14 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
-  <div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
+  ${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
    <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="300" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
    <button class="btn main" id="c-go">Kommentieren</button></form></div>
   ${own?'':`<button class="flag" data-flag="idea:${esc(i.id)}">Diese Idee melden</button>`}</div>`;
   $('d-share').addEventListener('click',()=>share(i));
+  const da=$('d-antrag');if(da)da.addEventListener('click',()=>openAntrag(i));
   const dv=$('dv');if(dv)dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
     me.rated[i.id]=n;save();try{await api.rate(i.id,n);track('idee_bewertet',{sterne:n,beispiel:!!i.example});toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
@@ -688,7 +756,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214p';
+const APPV='20261214q';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
