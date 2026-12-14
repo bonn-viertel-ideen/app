@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214f',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214g',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -257,7 +257,7 @@ async function initMap(){
       MAP.addLayer({id:'ot-line',type:'line',source:'ot',paint:{'line-color':bzColor,'line-width':1.2,'line-opacity':.7}},fl)}
     MAPOK=true;drawPins()})}
 function firstLabel(m){const l=m.getStyle().layers.find(x=>x.type==='symbol');return l&&l.id}
-function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.dataset.id=i.id;d.setAttribute('aria-label',i.title);
+function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.dataset.id=i.id;d.setAttribute('aria-label',(i.example?'Beispielidee: ':'Idee: ')+i.title);
   d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
 let pcOpen=null;
 function hidePcard(){$('pcard').hidden=true;document.querySelectorAll('.pin.on').forEach(x=>x.classList.remove('on'));pcOpen=null}
@@ -269,7 +269,7 @@ $('pc-x').addEventListener('click',hidePcard);
 function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);const el=pinEl(i);
     el.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pinCard(i,el)}});
-    pins.push(new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP))})}
+    const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP);if(!i.example)mk.getElement().style.zIndex='2';pins.push(mk)})}
 function drawMap(){if(!MAP)initMap();else{setTimeout(()=>MAP.resize(),60);drawPins()}}
 async function mapPick(lat,lng,name,fly){await ensureGeo();const w=whereIs(lat,lng);
   if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return}
