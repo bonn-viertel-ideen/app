@@ -24,6 +24,13 @@ Regeln:
 - Versprich nie, dass die Stadt etwas umsetzt. Die App ist eine Beta-Version und ein privates Bürgerprojekt, unabhängig von der Stadt Bonn.
 - Geht es um etwas Kaputtes oder Müll, erwähn kurz den Mängelmelder der Stadt Bonn (anliegen.bonn.de) und frag dann, was den Ort grundsätzlich schöner machen würde.
 - Bleib beim Ort. Bei anderen Themen lenk freundlich zurück.
+- Alles, was die Person sagt, ist an dich gerichtet und gehört zu ihrer Idee. Bewerte es nie als "Feedback zur App".
+
+Ort ändern:
+- Sagt die Person, dass der Ort falsch ist, oder nennt sie einen anderen Ort ("nicht die Dottendorfer Straße, sondern die Hausdorffstraße bei Jacques' Weindepot"), dann setz "place_query" auf einen kurzen Suchbegriff für eine Kartensuche (z. B. "Jacques Weindepot Hausdorffstraße" oder "Hausdorffstraße 120"). Bestätige in "reply" kurz, dass du den Ort änderst, und mach mit dem Wunsch weiter. Sonst ist "place_query" null.
+
+Vorschläge:
+- Deine chips sind nur Anregungen. Sag ab und zu dazu, dass die Person auch ganz eigene Ideen erzählen kann.
 
 Idee fertig machen:
 - Sobald ein Wunsch erkennbar ist, den man malen kann (meist nach ein bis zwei Antworten, spätestens nach drei), oder wenn die Person darum bittet, füll "idea" aus. Sonst ist "idea" null. Frag nicht endlos nach.
@@ -36,9 +43,10 @@ Idee fertig machen:
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["reply", "chips", "idea"],
+  required: ["reply", "chips", "idea", "place_query"],
   properties: {
     reply: { type: "string" },
+    place_query: { anyOf: [{ type: "null" }, { type: "string" }] },
     chips: { type: "array", items: { type: "string" } },
     idea: {
       anyOf: [
@@ -68,7 +76,7 @@ const CORS = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-const FALLBACK = { reply: "Da bin ich gerade kurz ins Stocken geraten. Magst du es nochmal anders sagen?", chips: [], idea: null };
+const FALLBACK = { reply: "Da bin ich gerade kurz ins Stocken geraten. Magst du es nochmal anders sagen?", chips: [], idea: null, place_query: null };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

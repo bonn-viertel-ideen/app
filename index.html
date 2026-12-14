@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214a">
+<link rel="stylesheet" href="style.css?v=20261214b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -114,7 +114,7 @@
                 <span><b id="w1-name"></b><small id="w1-area"></small></span>
                 <button class="link" id="w1-change">Ändern</button>
               </div>
-              <p class="note" style="margin:0 12px 10px">Passt der Punkt nicht genau? Tipp auf die richtige Stelle in der kleinen Karte.</p>
+              <p class="note" style="margin:0 12px 10px">Passt der Punkt nicht genau? Halt den Pin gedrückt und zieh ihn an die richtige Stelle.</p>
             </div>
             <div class="photorow" id="w1-photo">
               <img id="w1-img" alt="Dein Foto" hidden>
@@ -129,6 +129,7 @@
         <div class="step chat" id="w2">
           <div id="log" class="log" aria-live="polite"></div>
           <div class="chips" id="cchips"></div>
+          <p class="note" id="w2-hint" hidden>Die Vorschläge sind nur Anregungen. Erzähl gern deine ganz eigene Idee.</p>
           <form class="say" id="say">
             <label for="say-in" class="vh">Deine Antwort</label>
             <textarea id="say-in" class="t" rows="1" maxlength="600" placeholder="Schreib oder tipp aufs Mikrofon …"></textarea>
@@ -149,9 +150,17 @@
           </div>
           <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Vision vergleichen"><div><span>← Heute</span><span>KI-Vision →</span></div></div>
           <div class="msgbox err" id="w3-err" hidden></div>
-          <div class="lblrow"><label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label><button type="button" class="micsm" id="w3-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
-          <textarea id="w3-wish" maxlength="600"></textarea>
-          <div class="row2"><button class="btn sec" id="w3-again">Nochmal malen</button></div>
+          <div class="fix" id="w3-fix" hidden>
+            <label class="f" for="w3-fb">Passt etwas nicht? Sag, was anders sein soll</label>
+            <div class="inrow"><textarea id="w3-fb" maxlength="400" placeholder="Zum Beispiel: Das ist eine Hauptstraße, keine Fußgängerzone."></textarea><button type="button" class="btn mic" id="w3-fbmic" aria-label="Einsprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+            <button class="btn sec" id="w3-fbgo" disabled>Bild anpassen</button>
+          </div>
+          <details class="redo" id="w3-more">
+            <summary>Ganz neu malen</summary>
+            <div class="lblrow"><label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label><button type="button" class="micsm" id="w3-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
+            <textarea id="w3-wish" maxlength="600"></textarea>
+            <div class="row2"><button class="btn sec" id="w3-again">Neu malen</button></div>
+          </details>
           <p class="note">Bitte keine Personen oder Autokennzeichen auf dem Foto. Foto und KI-Bild werden mit deiner Idee veröffentlicht.</p>
           <div class="wbar"><button class="btn main" id="w3-next" disabled>Gefällt mir, weiter</button></div>
         </div>
@@ -161,8 +170,9 @@
           <div class="mini" id="w4-prev"></div>
           <label class="f" for="w-title">Name deiner Idee</label>
           <input class="t" id="w-title" maxlength="60" placeholder="zum Beispiel: Wandbild statt grauer Wand">
-          <div class="lblrow"><label class="f" for="w-text">Warum ist dir das wichtig?</label><button type="button" class="micsm" id="w-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
+          <label class="f" for="w-text">Warum ist dir das wichtig?</label>
           <textarea id="w-text" maxlength="400"></textarea>
+          <button type="button" class="micsm wide" id="w-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Begründung einsprechen</button>
           <label class="f">Für wen wäre das gut? <span class="opt-l">(freiwillig, mehrere möglich)</span></label>
           <div class="chips" id="w-who"></div>
           <p class="note">Bitte keine Namen von Personen. Deine Idee ist öffentlich sichtbar.</p>
@@ -189,7 +199,7 @@
       <section class="scr" id="s-meine"><div id="mine"></div></section>
     </main>
     <div class="recbar" id="recbar" hidden>
-      <span class="rdot"></span><b id="rec-t">0:00</b><span class="rec-s" id="rec-s">Ich höre zu. Pausen sind okay.</span>
+      <span class="lvl" id="lvl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="rec-m"><span class="rec-s" id="rec-s">Ich höre zu und schreibe gleich mit</span><b id="rec-t">0:00</b></span>
       <button class="btn sec" id="rec-x">Abbrechen</button><button class="btn main" id="rec-ok">Fertig</button>
     </div>
     <nav class="tabs" id="tabs">
@@ -222,12 +232,13 @@
       <p class="lead">Dein Ort, dein Gespräch und dein Bild gehen dann verloren.</p>
       <div class="row"><button class="btn sec" id="qu-x">Weitermachen</button><button class="btn main" id="qu-go">Verwerfen</button></div>
     </div>
+    <div class="notice" id="notice" role="alertdialog" aria-labelledby="notice-t" hidden><p id="notice-t"></p><button class="btn main" id="notice-ok">Okay</button></div>
     <div class="conf" id="conf"></div>
     <div class="toast" id="toast" role="status"></div>
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261214a"></script>
-<script src="app.js?v=20261214a"></script>
+<script src="config.js?v=20261214b"></script>
+<script src="app.js?v=20261214b"></script>
 </body>
 </html>

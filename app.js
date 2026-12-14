@@ -139,7 +139,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
 const SHEETS=['info','rep','quit'];
-function closeSheets(){SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
+function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
 // Nach unten wischen schließt ein Fenster, wie in einer App
@@ -151,6 +151,8 @@ SHEETS.forEach(id=>{const s=$(id);const z=document.createElement('div');z.classN
 $('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);$('qu-x').addEventListener('click',closeSheets);
 $('qu-go').addEventListener('click',()=>{W=null;stopRec(true);show(prev||'karte')});
 function askQuit(){if(W&&(W.place||W.photo||W.sent))openSheet('quit');else{W=null;show(prev||'karte')}}
+function notice(t){$('notice-t').textContent=t;$('notice').hidden=false;$('scrim').classList.add('on');$('notice-ok').focus()}
+$('notice-ok').addEventListener('click',()=>{$('notice').hidden=true;if(!SHEETS.some(i=>$(i).classList.contains('on')))$('scrim').classList.remove('on')});
 let tt;function toast(m,ms=2600){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)}
 $('pill').textContent=LIVE?'Beta':'Demo';$('pill').hidden=false;
 
@@ -175,6 +177,9 @@ function searchBox(form,input,res,onPick){let qT=null,qN=0;
     catch(e){res.innerHTML='<p class="note" style="padding:10px 14px;margin:0">Die Suche ist gerade nicht erreichbar.</p>';res.hidden=false}}
   input.addEventListener('input',()=>{clearTimeout(qT);const q=input.value.trim();if(q.length<3){res.hidden=true;return}qT=setTimeout(()=>go(q),300)});
   form.addEventListener('submit',e=>{e.preventDefault();const q=input.value.trim();if(q.length>=2)go(q)})}
+// Ort aus einem Suchbegriff (für den Begleiter)
+async function findPlace(q){await ensureGeo();try{const r=await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${BBOX}&limit=5&lang=de`)).json();
+  const f=(r.features||[]).find(f=>whereIs(f.geometry.coordinates[1],f.geometry.coordinates[0]));if(!f)return null;return {lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],name:label(f.properties).t}}catch(e){return null}}
 // Standort: liefert {lat,lng} oder {error:Text}
 function getPos(){return new Promise(res=>{
   if(!window.isSecureContext)return res({error:'Der Standort geht nur über eine sichere Verbindung.'});
@@ -188,14 +193,15 @@ let MAP=null,MAPOK=false,pins=[],tapMarker=null,mapSpot=null;
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const STYLE=`https://tiles.openfreemap.org/styles/${dark?'dark':'liberty'}`;
 const bzColor=['match',['get','b'],...Object.entries(BZ).flat(),'#2ec4b6'];
-function tint(m){try{m.setPaintProperty('water','fill-color',dark?'#0e3440':'#a9d6e0');m.setPaintProperty('park','fill-color',dark?'#123a2c':'#cfe8c9')}catch(e){}}
+function foldAttrib(){document.querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show').forEach(e=>e.classList.remove('maplibregl-compact-show'))}
+function tint(m){foldAttrib();try{m.setPaintProperty('water','fill-color',dark?'#0e3440':'#a9d6e0');m.setPaintProperty('park','fill-color',dark?'#123a2c':'#cfe8c9')}catch(e){}}
 async function initMap(){
   if(MAP||!window.maplibregl)return;
   MAP=new maplibregl.Map({container:'map',style:STYLE,center:[7.11,50.715],zoom:11.2,minZoom:10,maxZoom:19,maxBounds:[[6.9,50.56],[7.34,50.86]],attributionControl:{compact:true}});
   MAP.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
   // Eigener Standort-Knopf mit verständlicher Meldung statt eines stillen Fehlers
   class Here{onAdd(){const d=document.createElement('div');d.className='maplibregl-ctrl maplibregl-ctrl-group';d.innerHTML='<button type="button" title="Mein Standort" aria-label="Mein Standort"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0b3c46" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>';
-    d.firstChild.addEventListener('click',async()=>{toast('Ich suche dich …');const p=await getPos();if(p.error){toast(p.error,7000);return}MAP.flyTo({center:[p.lng,p.lat],zoom:16,duration:800})});return d}onRemove(){}}
+    d.firstChild.addEventListener('click',async()=>{toast('Ich suche dich …');const p=await getPos();if(p.error){notice(p.error);return}MAP.flyTo({center:[p.lng,p.lat],zoom:16,duration:800})});return d}onRemove(){}}
   MAP.addControl(new Here(),'bottom-right');
   MAP.on('click',e=>{$('results').hidden=true;
     const t=e.originalEvent&&e.originalEvent.target,pe=t&&t.closest&&t.closest('.pin[data-id]');
@@ -269,9 +275,12 @@ function render1(){const has=!!W.place;
 function placeMap(){if(!window.maplibregl)return;const c=[W.place.lng,W.place.lat];
   if(!PMAP){PMAP=new maplibregl.Map({container:'pmap',style:STYLE,center:c,zoom:16.5,minZoom:11,maxZoom:19,maxBounds:[[6.9,50.56],[7.34,50.86]],attributionControl:{compact:true}});
     PMAP.on('load',()=>tint(PMAP));
-    PMAP.on('click',e=>setPlace(e.lngLat.lat,e.lngLat.lng,'',false));
+    class Back{onAdd(){const d=document.createElement('div');d.className='maplibregl-ctrl maplibregl-ctrl-group';d.innerHTML='<button type="button" title="Zurück zum Ort" aria-label="Zurück zum gewählten Ort"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0b3c46" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>';
+      d.firstChild.addEventListener('click',()=>{if(W&&W.place)PMAP.flyTo({center:[W.place.lng,W.place.lat],zoom:16.5,duration:600})});return d}onRemove(){}}
+    PMAP.addControl(new Back(),'top-right');
     const el=document.createElement('div');el.className='pin new';el.innerHTML='<span>✓</span>';
-    pMarker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(c).addTo(PMAP)}
+    pMarker=new maplibregl.Marker({element:el,anchor:'bottom',draggable:true}).setLngLat(c).addTo(PMAP);
+    pMarker.on('dragend',()=>{const ll=pMarker.getLngLat();setPlace(ll.lat,ll.lng,'',false)})}
   else{pMarker.setLngLat(c);PMAP.jumpTo({center:c})}
   setTimeout(()=>PMAP.resize(),50)}
 async function setPlace(lat,lng,name,fly=true){await ensureGeo();if(!W)return;const w=whereIs(lat,lng);
@@ -279,12 +288,12 @@ async function setPlace(lat,lng,name,fly=true){await ensureGeo();if(!W)return;co
   const keep=!fly&&W.place;
   W.place={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w,name:name||''};W.msg1='';
   if(W.vision){W.vision=null;W.before=null}
-  render1();
+  if(W.step===1)render1();
   if(!name){const n=await reverse(lat,lng);if(n&&W&&W.place&&W.place.lat===+lat.toFixed(5)){W.place.name=n;if(W.step===1)$('w1-name').textContent=n}}
   if(keep&&navigator.vibrate)navigator.vibrate(10)}
 searchBox($('w1-search'),$('w1-q'),$('w1-res'),(lat,lng,name)=>setPlace(lat,lng,name));
 $('w1-loc').addEventListener('click',async()=>{W.msg1='Einen Moment, ich suche dich …';render1();const p=await getPos();if(!W)return;
-  if(p.error){W.msg1=p.error+' Such den Ort einfach hier unten.';render1();return}
+  if(p.error){W.msg1='';render1();notice(p.error+' Bis dahin: Such den Ort einfach mit der Suche.');return}
   await setPlace(p.lat,p.lng,'');if(W&&!W.place){W.msg1='Du bist gerade nicht in Bonn. Such den Ort einfach hier unten.';render1()}});
 $('w1-change').addEventListener('click',()=>{W.place=null;W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),100)});
 $('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
@@ -294,7 +303,7 @@ $('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.targ
   W.msg1='Foto ist drin. Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
-  W.msg1=(p.error?p.error+' ':'')+'Wo hast du das Foto gemacht? Such den Ort hier unten.';render1();setTimeout(()=>$('w1-q').focus(),200)});
+  W.msg1='Foto ist drin. Wo hast du es gemacht? Such den Ort hier unten.';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)});
 $('w1-next').addEventListener('click',()=>goStep(2));
 function loadPhoto(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
@@ -313,6 +322,7 @@ function drawChat(){const last=W.chat.map(m=>!!m.idea).lastIndexOf(true);
     return h}).join('')+(W.busy?'<div class="msg bot typing"><i></i><i></i><i></i></div>':'');
   $('cchips').innerHTML=W.busy?'':W.chips.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   $('w2-skip').hidden=!(W.sent&&!W.idea&&!W.busy);
+  $('w2-hint').hidden=W.busy||!W.chips.length||W.sent>2;
   requestAnimationFrame(()=>{$('main').scrollTop=$('main').scrollHeight})}
 async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)return;
   W.chat.push({role:'user',content:text.slice(0,600)});W.sent++;W.busy=true;W.chips=[];drawChat();
@@ -322,6 +332,9 @@ async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)retur
     let idea=null;
     if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:''}}
     W.chat.push({role:'assistant',content:r.reply,idea});W.chips=(r.chips||[]).slice(0,4);
+    if(r.place_query){const np=await findPlace(r.place_query);if(!W)return;
+      if(np){await setPlace(np.lat,np.lng,np.name);if(W&&W.place)W.chat.push({role:'assistant',content:`📍 Neuer Ort: ${W.place.name||np.name}, ${W.place.o}. Du kannst ihn bei Schritt 1 noch genauer setzen.`})}
+      else W.chat.push({role:'assistant',content:'Den Ort habe ich auf der Karte nicht gefunden. Tipp oben auf „1 Ort“ und such ihn dort.'})}
     if(idea){W.idea=idea;W.wish=idea.wish;W.title=idea.title;W.text=idea.summary;W.who=new Set(idea.who);W.needs=idea.needs;W.category=idea.category;
       W.busy=false;drawChat();setTimeout(()=>{if(W&&W.step===2&&W.idea===idea)goStep(3)},1600);return}}
   catch(e){W.chat.push({role:'assistant',content:'Ich bin gerade nicht erreichbar. Du kannst trotzdem direkt weiter zum Bild.'});W.chips=[]}
@@ -347,25 +360,32 @@ function render3(){
   if(!v&&W.photo&&!W.gen){$('vempty').style.backgroundImage=`url("${W.photo}")`;$('vempty').classList.add('ph')}else{$('vempty').style.backgroundImage='';$('vempty').classList.remove('ph')}
   $('aiwait').hidden=!W.gen;
   $('w3-err').hidden=!W.err;$('w3-err').textContent=W.err;
-  const changed=W.vision&&$('w3-wish').value.trim()!==W.paintedWish;
-  $('w3-again').textContent=!W.vision?'Bild malen':changed?'Mit neuem Wunsch malen':'Nochmal anders malen';
-  $('w3-again').disabled=W.gen;$('w3-again').classList.toggle('main',!W.vision||changed);$('w3-again').classList.toggle('sec',!!W.vision&&!changed);
+  $('w3-fix').hidden=!W.vision;$('w3-fbgo').disabled=W.gen||$('w3-fb').value.trim().length<3;
+  if(!W.vision)$('w3-more').open=true;
+  $('w3-more').querySelector('summary').textContent=W.vision?'Ganz neu malen':'Dein Wunsch fürs Bild';
+  $('w3-again').textContent=W.vision?'Neu malen':'Bild malen';$('w3-again').disabled=W.gen;
   $('w3-next').disabled=!W.vision||W.gen;
   if(cmp)setCmp(+$('cmpr').value)}
 function setCmp(v){$('vclip').style.clipPath=`inset(0 ${100-v}% 0 0)`}
 $('cmpr').addEventListener('input',e=>setCmp(+e.target.value));
 $('w3-wish').addEventListener('input',()=>{W.wish=$('w3-wish').value;if(W.err){W.err=''}render3()});
-async function paint(){if(!W||W.gen)return;const wish=$('w3-wish').value.trim()||W.wish.trim();
-  if(wish.length<3){W.err='Beschreib kurz, was auf dem Bild zu sehen sein soll.';render3();return}
-  W.wish=wish;W.gen=true;W.err='';render3();
+async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim()||W.wish.trim();
+  if(!fix&&wish.length<3){W.err='Beschreib kurz, was auf dem Bild zu sehen sein soll.';render3();return}
+  if(!fix)W.wish=wish;W.gen=true;W.err='';render3();
   let k=0;$('aiwait-t').textContent=WAITS[0];const tick=setInterval(()=>$('aiwait-t').textContent=WAITS[++k%WAITS.length],3500);
   const mine=W;
-  try{const r=await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
+  try{const r=fix?await api.vision({before:W.vision,edit:true,wish:fix,place:placeText(),w:1024,h:768})
+      :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
-    W.before=r.before||null;W.vision=r.after;W.paintedWish=wish;$('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20])}
+    if(fix){W.vision=r.after;$('w3-fb').value='';toast('Bild angepasst')}
+    else{W.before=r.before||null;W.vision=r.after;W.paintedWish=wish;$('w3-more').open=false}
+    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20])}
   catch(e){if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
 $('w3-again').addEventListener('click',()=>{W.err='';paint()});
+$('w3-fb').addEventListener('input',()=>{$('w3-fbgo').disabled=W.gen||$('w3-fb').value.trim().length<3});
+$('w3-fbgo').addEventListener('click',()=>{const t=$('w3-fb').value.trim();if(t.length>=3){W.err='';paint(t)}});
+$('w3-fbmic').addEventListener('click',()=>record($('w3-fbmic'),t=>{const a=$('w3-fb');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,400);$('w3-fbgo').disabled=W.gen||a.value.trim().length<3}));
 $('w3-next').addEventListener('click',()=>goStep(4));
 $('w3-mic').addEventListener('click',()=>record($('w3-mic'),t=>{const a=$('w3-wish');a.value=(a.value.trim()?a.value.trim()+' ':'')+t;W.wish=a.value;render3()}));
 
@@ -405,10 +425,10 @@ const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 async function record(btn,onText){
   if(REC){if(REC.state==='rec')stopRec(false);return}
   if(!window.isSecureContext){toast('Das Mikrofon geht nur über eine sichere Verbindung.');return}
-  if(!CANREC||!LIVE){toast('Die Spracheingabe klappt in diesem Browser nicht. Nutz das Mikrofon-Symbol deiner Tastatur.',5000);return}
+  if(!CANREC||!LIVE){notice('Die Spracheingabe klappt in diesem Browser nicht. Tipp ins Textfeld und nutz das Mikrofon-Symbol deiner Tastatur.');return}
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
-  catch(e){toast(e&&e.name==='NotAllowedError'?'Bitte erlaub der Seite das Mikrofon. Beim iPhone: Einstellungen → Apps → Safari → Mikrofon → Erlauben.':'Ich komme gerade nicht an dein Mikrofon.',7000);return}
+  catch(e){notice(e&&e.name==='NotAllowedError'?'Bitte erlaub der Seite das Mikrofon. Beim iPhone: Einstellungen → Apps → Safari → Mikrofon → „Erlauben“. Danach die Seite neu laden.':'Ich komme gerade nicht an dein Mikrofon.');return}
   const type=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
   let mr;try{mr=new MediaRecorder(stream,type?{mimeType:type}:undefined)}catch(e){stream.getTracks().forEach(t=>t.stop());toast('Aufnehmen klappt in diesem Browser nicht.');return}
   const r={mr,stream,chunks:[],btn,onText,state:'rec',t0:Date.now(),cancel:false};REC=r;
@@ -417,22 +437,31 @@ async function record(btn,onText){
     if(r.cancel){endRec();return}
     const blob=new Blob(r.chunks,{type:(mr.mimeType||type||'audio/mp4')});
     if(blob.size<800||Date.now()-r.t0<700){endRec();toast('Das war zu kurz. Tipp aufs Mikrofon und sprich los.');return}
-    r.state='busy';$('rec-s').textContent='Ich schreibe mit …';$('rec-t').textContent='';$('recbar').classList.add('busy');
+    r.state='busy';$('rec-s').textContent='Ich schreibe auf, was du gesagt hast …';$('rec-t').textContent='';$('recbar').classList.add('busy');
     try{const text=(await api.speech(blob)).trim();endRec();if(text)onText(text);else toast('Ich habe nichts verstanden. Nochmal?')}
-    catch(e){endRec();toast(e.message||'Das hat nicht geklappt. Tipp es einfach ein.',5000)}};
+    catch(e){endRec();notice(e.message||'Das hat nicht geklappt. Tipp es einfach ein.')}};
   mr.start(1000);
-  btn.classList.add('rec');$('recbar').hidden=false;$('recbar').classList.remove('busy');$('rec-s').textContent='Ich höre zu. Pausen sind okay.';$('rec-t').textContent='0:00';
+  btn.classList.add('rec');$('recbar').hidden=false;$('recbar').classList.remove('busy');$('rec-s').textContent='Ich höre zu und schreibe gleich mit';$('rec-t').textContent='0:00';
+  // Pegelanzeige: die Balken bewegen sich mit deiner Stimme
+  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();ac.resume&&ac.resume();const an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(stream).connect(an);
+    const buf=new Uint8Array(an.fftSize),bars=[...document.querySelectorAll('#lvl i')];r.ac=ac;
+    const loop=()=>{if(REC!==r||r.state!=='rec'){bars.forEach(b=>b.style.transform='');return}an.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));const lv=Math.min(1,m/50);
+      bars.forEach((b,k)=>b.style.transform=`scaleY(${(.25+lv*[.6,1,.8,1,.6][k]*(.7+Math.random()*.3)).toFixed(2)})`);requestAnimationFrame(loop)};loop()}catch(e){}
   r.timer=setInterval(()=>{const s=Math.floor((Date.now()-r.t0)/1000);$('rec-t').textContent=fmt(s);if(s>=120)stopRec(false)},500);
   if(navigator.vibrate)navigator.vibrate(15)}
 function stopRec(cancel){const r=REC;if(!r)return;if(r.state!=='rec'){if(cancel)endRec();return}r.cancel=cancel;r.state='stopping';try{r.mr.stop()}catch(e){endRec()}}
-function endRec(){const r=REC;if(r){r.btn.classList.remove('rec');clearInterval(r.timer);try{r.stream.getTracks().forEach(t=>t.stop())}catch(e){}}REC=null;$('recbar').hidden=true;$('recbar').classList.remove('busy')}
+function endRec(){const r=REC;if(r){r.btn.classList.remove('rec');clearInterval(r.timer);try{r.ac&&r.ac.close()}catch(e){}try{r.stream.getTracks().forEach(t=>t.stop())}catch(e){}}REC=null;$('recbar').hidden=true;$('recbar').classList.remove('busy')}
 $('rec-ok').addEventListener('click',()=>stopRec(false));
 $('rec-x').addEventListener('click',()=>stopRec(true));
 
 /* Teilen: am Handy öffnet sich das Teilen-Menü (WhatsApp, Signal, …), sonst wird der Link kopiert */
-async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const text=`Schau mal, eine Idee für ${loc(i).o}: „${i.title}“. Gibst du ihr ein paar Sterne?`;
-  if(navigator.share){try{await navigator.share({title:i.title,text,url});return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(`${text} ${url}`);toast('Link kopiert, ab in den Chat!')}catch(e){toast(url)}}
+async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const l=loc(i);const own=me.mine.includes(i.id);
+  const text=own?`Hey, schau mal! Ich habe mir überlegt, wie ${l.n?l.n+' in '+l.o:'eine Ecke in '+l.o} schöner werden könnte: „${i.title}“. Die KI hat gemalt, wie das aussehen würde. Wie findest du die Idee? Gib ihr gern ein paar Sterne:\n${url}`
+    :`Hey, schau mal, eine Idee für ${l.o}: „${i.title}“. Wie findest du sie? Gib ihr gern ein paar Sterne:\n${url}`;
+  const after=()=>{if(cur==='ok')openIdea(i.id)};
+  // Nur Text (mit Link darin) teilen: WhatsApp & Co. lassen sonst den Text weg
+  if(navigator.share){try{await navigator.share({text});after();return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast('Text mit Link kopiert, ab in den Chat!');after()}catch(e){toast(url)}}
 
 /* ================= Board ================= */
 function card(i){const l=loc(i);

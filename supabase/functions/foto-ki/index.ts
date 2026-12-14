@@ -22,6 +22,7 @@ Write the instruction in English, at most 70 words. Always:
 - describe only the changes the person wants (trees, benches, play equipment, water features, shade sails, bike racks, planters, lighting, small stages, café tables …) as realistic, high-quality, buildable urban design in a German city;
 - end with: "Photorealistic, natural daylight, no text, no logos."
 If there is no photo (the input says "Kein Foto"), write instead a full scene description (at most 90 words) of a typical, realistic street-level view of the named place type in Bonn, Germany (German residential or shopping street, typical facades, pavement), showing the wished changes, eye-level camera; end the same way.
+If the input says "Änderung am Bild", the photo is an earlier visualisation of the idea and the wish is feedback on it (for example "it is a busy main road, not a pedestrian zone", "fewer benches", "more colourful"). Write an instruction that keeps the image as it is and applies only the requested changes, staying realistic for the place.
 Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string.`;
 
 const SCHEMA = {
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("Nur POST", 405);
 
-  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean;
+  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean, edit: boolean;
   try {
     const b = await req.json();
     image = typeof b.image === "string" ? b.image : "";
@@ -60,6 +61,7 @@ Deno.serve(async (req) => {
     wish = String(b.wish || "").trim().slice(0, 600);
     place = String(b.place || "").trim().slice(0, 120);
     nophoto = b.nophoto === true;
+    edit = b.edit === true;
     device = String(b.device || "");
     w = r16(+b.w || 1024);
     h = r16(+b.h || 768);
@@ -83,6 +85,7 @@ Deno.serve(async (req) => {
 
   try {
     // 1. Foto speichern (beim zweiten Versuch mit demselben Foto wiederverwenden)
+    if (edit && !before) return fail("Das Bild zum Ändern fehlt.", 400);
     if (!before && !nophoto) {
       const bytes = Uint8Array.from(atob(image.split(",")[1]), (c) => c.charCodeAt(0));
       if (bytes.length > 3_000_000) return fail("Das Foto ist zu groß.", 413);
@@ -97,7 +100,7 @@ Deno.serve(async (req) => {
       fallbacks: "default",
       system: SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: `${nophoto ? "Kein Foto." : "Foto vorhanden."}\nOrt: ${place || "Bonn"}\nWunsch: ${wish}` }],
+      messages: [{ role: "user", content: `${edit ? "Änderung am Bild." : nophoto ? "Kein Foto." : "Foto vorhanden."}\nOrt: ${place || "Bonn"}\nWunsch: ${wish}` }],
     });
     const text = msg.content.find((c) => c.type === "text");
     if (msg.stop_reason === "refusal" || !text || text.type !== "text") return fail("Diesen Wunsch kann ich nicht umsetzen. Versuch es anders.", 422);

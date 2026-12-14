@@ -1,7 +1,7 @@
 {
   "name": "Bau dir dein Viertel",
   "short_name": "Viertel",
-  "description": "Ideen für Kessenich, Dottendorf und Friesdorf gestalten, teilen und unterstützen.",
+  "description": "Ideen für dein Viertel in Bonn gestalten, teilen und unterstützen.",
   "lang": "de",
   "start_url": "./#karte",
   "display": "standalone",
