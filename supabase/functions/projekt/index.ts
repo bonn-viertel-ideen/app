@@ -28,9 +28,9 @@ const count = async (table: string, since?: string) => {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  const key = Deno.env.get("ADMIN_KEY") || "";
+  const key = (Deno.env.get("ADMIN_KEY") || "").trim();
   if (key.length < 12) return json({ error: "ADMIN_KEY fehlt bei Supabase (mindestens 12 Zeichen)." }, 500);
-  if (!same(req.headers.get("x-admin-key") || "", key)) {
+  if (!same((req.headers.get("x-admin-key") || "").trim(), key)) {
     await new Promise((r) => setTimeout(r, 800));
     return json({ error: "Falsches Passwort" }, 401);
   }

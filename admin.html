@@ -69,9 +69,13 @@ let pw=localStorage.getItem('bvi-admin')||sessionStorage.getItem('bvi-admin')||'
 const call=async(method,body)=>{const r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({error:'Keine Antwort'}));if(!r.ok)throw Object.assign(new Error(j.error||'Fehler'),{status:r.status});return j};
 const date=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function load(){try{D=await call('GET');render()}catch(e){if(e.status===401){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');pw='';loginForm('Falsches Passwort.')}else $('m').innerHTML=`<p class="err">${esc(e.message)}</p>`}}
-function loginForm(msg){location.reload()}
-$('login').addEventListener('submit',e=>{e.preventDefault();pw=$('pw').value;($('keep').checked?localStorage:sessionStorage).setItem('bvi-admin',pw);load()});
+async function load(){const btn=$('login')&&$('login').querySelector('button');if(btn){btn.disabled=true;btn.textContent='Wird geprüft …';$('lerr').textContent=''}
+  try{D=await call('GET');render()}
+  catch(e){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');pw='';
+    if(!$('login'))location.reload();
+    $('lerr').textContent=e.status===401?'Das Passwort passt nicht zu dem ADMIN_KEY bei Supabase. Achte auf Groß- und Kleinschreibung.':'Fehler: '+e.message;
+    btn.disabled=false;btn.textContent='Anmelden'}}
+$('login').addEventListener('submit',e=>{e.preventDefault();pw=$('pw').value.trim();localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');($('keep').checked?localStorage:sessionStorage).setItem('bvi-admin',pw);load()});
 function mailto(f){const c=f.contact;const sub='Dein Feedback zu „Bau dir dein Viertel“';
   const body=`Hallo${f.name?' '+f.name:''},\n\ndanke für dein Feedback:\n„${f.body}“\n\n${f.answer?'Unsere Antwort: '+f.answer+'\n\n':''}Viele Grüße\nKarin von „Bau dir dein Viertel“\nhttps://baudirdeinviertel.de`;
   return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`}
