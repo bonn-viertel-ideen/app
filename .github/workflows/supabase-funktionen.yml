@@ -35,7 +35,7 @@ jobs:
           fail=0
           for f in begleiter foto-ki sprache projekt; do
             echo "== $f"
-            if ! supabase functions deploy "$f" --project-ref "$PROJECT" --no-verify-jwt --use-api > out.txt 2>&1; then
+            if ! supabase functions deploy "$f" --remote="$PROJECT" --no-verify-jwt --use-api --yes > out.txt 2>&1; then
               cat out.txt
               # Fehler als Anmerkung ausgeben, damit er auch ohne Anmeldung lesbar ist
               echo "::error title=$f::$(tail -n 6 out.txt | tr '\n' ' ' | sed 's/sbp_[A-Za-z0-9]*/sbp_***/g')"
