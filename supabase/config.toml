@@ -1,0 +1,14 @@
+# Minimale Supabase-Projektdatei für das automatische Hochladen der Funktionen
+project_id = "gbldbimvastkwyuubawo"
+
+[functions.begleiter]
+verify_jwt = false
+
+[functions.foto-ki]
+verify_jwt = false
+
+[functions.sprache]
+verify_jwt = false
+
+[functions.projekt]
+verify_jwt = false
