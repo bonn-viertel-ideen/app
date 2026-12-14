@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214i',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214j',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -228,7 +228,7 @@ function getPos(){return new Promise(res=>{
   const ok=p=>res({lat:p.coords.latitude,lng:p.coords.longitude});
   const fail=err=>{track('standort_fehler',{code:err&&err.code||0});res({error:err&&err.code===1
     ?'Dein Handy oder Safari gibt den Standort für diese Seite nicht frei. Beim iPhone in Safari: links in der Adresszeile auf „aA“ (bzw. das Symbol) tippen → Website-Einstellungen → Standort → „Erlauben“ oder „Fragen“. Außerdem: Einstellungen → Apps → Safari → Standort → „Fragen“. Danach die Seite neu laden.'
-    :'Ich konnte deinen Standort gerade nicht bestimmen, z. B. drinnen oder ohne GPS-Empfang. Such den Ort einfach oder zeig ihn auf der Karte.'})};
+    :'Ich konnte deinen Standort gerade nicht bestimmen, z. B. drinnen oder ohne GPS-Empfang. Such den Ort einfach oder zeig ihn auf der Karte.',code:err&&err.code||0})};
   // Erst genau versuchen; klappt das nicht (kein GPS, Zeitüberschreitung), ungenauer nochmal
   navigator.geolocation.getCurrentPosition(ok,err=>{if(err&&err.code===1)return fail(err);
     navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:false,timeout:15000,maximumAge:300000})},
@@ -344,7 +344,7 @@ async function setPlace(lat,lng,name,fly=true){await ensureGeo();if(!W)return;co
   if(keep&&navigator.vibrate)navigator.vibrate(10)}
 searchBox($('w1-search'),$('w1-q'),$('w1-res'),(lat,lng,name)=>setPlace(lat,lng,name));
 $('w1-loc').addEventListener('click',async()=>{W.msg1='Einen Moment, ich suche dich …';render1();const p=await getPos();if(!W)return;
-  if(p.error){W.msg1='';render1();notice(p.error+' Bis dahin: Such den Ort einfach mit der Suche.');return}
+  if(p.error){W.msg1='';render1();notice(p.error+' Bis dahin: Such den Ort oder zeig ihn auf der Karte.'+(p.code!=null?` (Code ${p.code}${navigator.standalone||matchMedia('(display-mode: standalone)').matches?', Home-Bildschirm':''})`:''));return}
   await setPlace(p.lat,p.lng,'');if(W&&!W.place){W.msg1='Du bist gerade nicht in Bonn. Such den Ort einfach hier unten.';render1()}});
 $('w1-change').addEventListener('click',()=>{W.place=null;W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),100)});
 async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
@@ -359,7 +359,7 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   W.msg1='Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
-  W.msg1='';render1();if(p.error)notice(p.error);else setTimeout(()=>$('w1-q').focus(),200)}
+  W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),200)}
 $('photo-in').addEventListener('change',e=>onPhoto(e,false));
 $('photo-lib').addEventListener('change',e=>onPhoto(e,true));
 $('w1-next').addEventListener('click',()=>{if(W.place)return goStep(2);

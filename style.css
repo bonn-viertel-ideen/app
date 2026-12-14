@@ -301,7 +301,8 @@ body.wiz nav.tabs{display:none}
 .opt.main svg{color:var(--neon)}
 .opt.main small{color:rgba(255,255,255,.8)}
 .opt:active{transform:scale(.99)}
-.maplink{display:block;margin:12px auto 0;font-weight:700}
+.maplink{display:block;margin:6px auto 0;font-weight:700}
+#w1-map{margin-top:10px}
 .wbar .btn.wait{opacity:.55}
 .or{text-align:center;color:var(--mute);font-size:13px;font-weight:700;margin:14px 0 8px}
 .msgbox{background:var(--card);border-left:4px solid var(--pri);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px;line-height:1.4}
