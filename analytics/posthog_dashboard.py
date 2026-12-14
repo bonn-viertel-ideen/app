@@ -1,5 +1,5 @@
 # Legt in PostHog das Dashboard "Bau dir dein Viertel" an (läuft in GitHub Actions).
-# Braucht das GitHub-Secret POSTHOG_PERSONAL_KEY (Personal API key, Rechte: project read,
+# Braucht das GitHub-Secret POSTHOG_PERSONAL_KEY (Personal API key, Rechte:
 # dashboard write, insight write). Gibt nur Namen aus, keine Daten.
 import json, os, sys, urllib.request, urllib.error
 
@@ -18,7 +18,7 @@ def api(method, path, body=None):
     except urllib.error.HTTPError as e:
         print(f"::error::PostHog {method} {path.split('?')[0]} -> {e.code}: {e.read()[:300].decode(errors='replace')}"); sys.exit(1)
 
-P = "/api/projects/@current"
+P = "/api/projects/399033"  # Projekt-Nummer aus der PostHog-Adresszeile
 ev = lambda e, **kw: {"kind": "EventsNode", "event": e, "name": e, **kw}
 prop = lambda k, v: [{"key": k, "value": v, "operator": "exact", "type": "event"}]
 last30 = {"date_from": "-30d"}
@@ -57,4 +57,4 @@ dash = api("POST", P + "/dashboards/", {"name": NAME, "description": "Wie Leute 
 for name, desc, query in INSIGHTS:
     api("POST", P + "/insights/", {"name": name, "description": desc, "query": query, "dashboards": [dash["id"]], "saved": True})
     print("angelegt:", name)
-print(f"Dashboard fertig: {HOST}/project/{dash.get('team_id','')}/dashboard/{dash['id']}")
+print(f"Dashboard fertig: {HOST}/project/399033/dashboard/{dash['id']}")
