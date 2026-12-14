@@ -28,6 +28,13 @@ const LS='bvi-app-v1';
 let me={device:'',mine:[],rated:{},reported:[],photos:{},demo:null,fvoted:{}};
 try{const r=localStorage.getItem(LS);if(r)me=Object.assign(me,JSON.parse(r))}catch(e){}
 if(!me.device)me.device=uid();if(!me.fvoted)me.fvoted={};
+/* Nutzungsstatistik (PostHog EU): ohne Cookies, ohne Speicherung auf dem Gerät, ohne Personenprofil.
+   Die Kennung gilt nur, solange die Seite offen ist. Keine Texte, Fotos oder genauen Orte. */
+const SID=uid();
+function track(event,props={}){if(!CFG.posthogKey)return;
+  try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
+      app_version:'20261214e',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -156,7 +163,7 @@ SHEETS.forEach(id=>{const s=$(id);const z=document.createElement('div');z.classN
   const end=()=>{if(y0==null)return;s.style.transition='';y0=null;if(dy>70)closeSheets();else s.style.transform='';dy=0};
   z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)});
 $('in-x').addEventListener('click',closeSheets);$('rep-x').addEventListener('click',closeSheets);$('qu-x').addEventListener('click',closeSheets);
-$('qu-go').addEventListener('click',()=>{W=null;stopRec(true);show(prev||'karte')});
+$('qu-go').addEventListener('click',()=>{if(W)track('idee_abgebrochen',{schritt:W.step,mit_foto:!!W.photo});W=null;stopRec(true);show(prev||'karte')});
 function askQuit(){if(W&&(W.place||W.photo||W.sent))openSheet('quit');else{W=null;show(prev||'karte')}}
 function notice(t){$('notice-t').textContent=t;$('notice').hidden=false;$('scrim').classList.add('on');$('notice-ok').focus()}
 $('notice-ok').addEventListener('click',()=>{$('notice').hidden=true;if(!SHEETS.some(i=>$(i).classList.contains('on')))$('scrim').classList.remove('on')});
@@ -254,6 +261,7 @@ searchBox($('search'),$('q'),$('results'),(lat,lng,name)=>mapPick(lat,lng,name,t
 function startIdea(place){stopRec(true);
   W={step:1,place:null,photo:null,msg1:'',chat:[],chips:STARTERS,busy:false,sent:0,idea:null,wish:'',paintedWish:'',before:null,vision:null,gen:false,err:'',title:'',text:'',who:new Set(),needs:[],category:''};
   if(place)W.place={lat:place.lat,lng:place.lng,o:place.o,b:place.b,name:place.name||''};
+  W.maxStep=1;W.t0=Date.now();track('idee_gestartet',{ort_vorgewaehlt:!!place});
   show('neu');goStep(1)}
 function placeText(){const p=W.place;return p?`${p.name?p.name+', ':''}Bonn-${p.o}`:'Bonn'}
 const userText=()=>W.chat.filter(m=>m.role==='user').map(m=>m.content).join(' ').slice(0,600);
@@ -261,7 +269,7 @@ function goStep(k){if(!W)return;
   if(k>=2&&!W.place)k=1;
   if(k>=3&&!(W.wish||W.sent))k=2;
   if(k>=4&&!W.vision)k=3;
-  W.step=k;
+  W.step=k;if(k>(W.maxStep||1)){W.maxStep=k;track('schritt_erreicht',{schritt:k,mit_foto:!!W.photo,sekunden:Math.round((Date.now()-W.t0)/1000)})}
   document.querySelectorAll('#s-neu .step').forEach(e=>e.classList.toggle('on',e.id==='w'+k));
   document.querySelectorAll('#stepper li').forEach(li=>{const n=+li.dataset.st;li.classList.toggle('on',n===k);li.classList.toggle('done',n<k)});
   $('main').scrollTop=0;
@@ -295,6 +303,7 @@ function placeMap(){if(!window.maplibregl)return;const c=[W.place.lng,W.place.la
 async function setPlace(lat,lng,name,fly=true){await ensureGeo();if(!W)return;const w=whereIs(lat,lng);
   if(!w){W.msg1='Dieser Ort liegt außerhalb von Bonn. Such einen Ort in Bonn.';render1();return}
   const keep=!fly&&W.place;
+  if(!W.place)track('ort_gewaehlt',{stadtbezirk:w.b});
   W.place={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w,name:name||''};W.msg1='';
   if(W.vision){W.vision=null;W.before=null}
   if(W.step===1)render1();
@@ -306,7 +315,8 @@ $('w1-loc').addEventListener('click',async()=>{W.msg1='Einen Moment, ich suche d
   await setPlace(p.lat,p.lng,'');if(W&&!W.place){W.msg1='Du bist gerade nicht in Bonn. Such den Ort einfach hier unten.';render1()}});
 $('w1-change').addEventListener('click',()=>{W.place=null;W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),100)});
 $('photo-in').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!W)return;
-  try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();return}
+  try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
+  track('foto_hinzugefuegt');
   W.vision=null;W.before=null;
   if(W.place){render1();toast('Foto ist drin');return}
   W.msg1='Ich suche, wo du bist …';render1();
@@ -382,14 +392,14 @@ async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim
   if(!fix&&wish.length<3){W.err='Beschreib kurz, was auf dem Bild zu sehen sein soll.';render3();return}
   if(!fix)W.wish=wish;W.gen=true;W.err='';render3();
   let k=0;$('aiwait-t').textContent=WAITS[0];const tick=setInterval(()=>$('aiwait-t').textContent=WAITS[++k%WAITS.length],3500);
-  const mine=W;
+  const mine=W,t1=Date.now(),modus=fix?'anpassung':W.photo?'foto':'ohne_foto';
   try{const r=fix?await api.vision({before:W.vision,edit:true,wish:fix,place:placeText(),w:1024,h:768})
       :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
     if(fix){W.vision=r.after;$('w3-fb').value='';toast('Bild angepasst')}
     else{W.before=r.before||null;W.vision=r.after;W.paintedWish=wish;$('w3-more').open=false}
-    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20])}
-  catch(e){if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
+    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,sekunden:Math.round((Date.now()-t1)/1000)})}
+  catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
 $('w3-again').addEventListener('click',()=>{W.err='';paint()});
 $('w3-fb').addEventListener('input',()=>{$('w3-fbgo').disabled=W.gen||$('w3-fb').value.trim().length<3});
@@ -417,6 +427,7 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
     lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.before||null,vision_url:W.vision};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
   try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;
+    track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,kategorie:idea.category,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
     $('okprev').innerHTML=`<img src="${esc(W.vision)}" alt="">`;$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
@@ -447,8 +458,9 @@ async function record(btn,onText){
     const blob=new Blob(r.chunks,{type:(mr.mimeType||type||'audio/mp4')});
     if(blob.size<800||Date.now()-r.t0<700){endRec();toast('Das war zu kurz. Tipp aufs Mikrofon und sprich los.');return}
     r.state='busy';$('rec-s').textContent='Ich schreibe auf, was du gesagt hast …';$('rec-t').textContent='';$('recbar').classList.add('busy');
-    try{const text=(await api.speech(blob)).trim();endRec();if(text)onText(text);else toast('Ich habe nichts verstanden. Nochmal?')}
-    catch(e){endRec();notice(e.message||'Das hat nicht geklappt. Tipp es einfach ein.')}};
+    const sek=Math.round((Date.now()-r.t0)/1000);
+    try{const text=(await api.speech(blob)).trim();endRec();track('sprache_genutzt',{erfolg:!!text,sekunden:sek});if(text)onText(text);else toast('Ich habe nichts verstanden. Nochmal?')}
+    catch(e){endRec();track('sprache_genutzt',{erfolg:false,sekunden:sek});notice(e.message||'Das hat nicht geklappt. Tipp es einfach ein.')}};
   mr.start(1000);
   btn.classList.add('rec');$('recbar').hidden=false;$('recbar').classList.remove('busy');$('rec-s').textContent='Ich höre zu und schreibe gleich mit';$('rec-t').textContent='0:00';
   // Pegelanzeige: die Balken bewegen sich mit deiner Stimme
@@ -467,7 +479,7 @@ $('rec-x').addEventListener('click',()=>stopRec(true));
 async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const l=loc(i);const own=me.mine.includes(i.id);
   const text=own?`Hey, schau mal! Ich habe mir überlegt, wie ${l.n?l.n+' in '+l.o:'eine Ecke in '+l.o} schöner werden könnte: „${i.title}“. Die KI hat gemalt, wie das aussehen würde. Wie findest du die Idee? Gib ihr gern ein paar Sterne:\n${url}`
     :`Hey, schau mal, eine Idee für ${l.o}: „${i.title}“. Wie findest du sie? Gib ihr gern ein paar Sterne:\n${url}`;
-  const after=()=>{if(cur==='ok')openIdea(i.id)};
+  const after=()=>{track('idee_geteilt',{eigene:own});if(cur==='ok')openIdea(i.id)};
   // Nur Text (mit Link darin) teilen: WhatsApp & Co. lassen sonst den Text weg
   if(navigator.share){try{await navigator.share({text});after();return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('Text mit Link kopiert, ab in den Chat!');after()}catch(e){toast(url)}}
@@ -502,7 +514,7 @@ $('sort').addEventListener('click',e=>{const b=e.target.closest('[data-o]'),c=e.
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openIdea(b.dataset.open)});
 
 /* ================= Detailansicht ================= */
-async function openIdea(id){openId=id;if(!IDEAS.some(i=>i.id===id))await loadIdeas();
+async function openIdea(id){openId=id;track('idee_angesehen',{via_link:location.hash==='#idee-'+id&&!cur});if(!IDEAS.some(i=>i.id===id))await loadIdeas();
   const i=IDEAS.find(x=>x.id===id);
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
   show('idee');renderDetail(i);loadComments(id)}
@@ -529,10 +541,10 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   $('d-share').addEventListener('click',()=>share(i));
   const dv=$('dv');if(dv)dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
-    me.rated[i.id]=n;save();try{await api.rate(i.id,n);toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
+    me.rated[i.id]=n;save();try{await api.rate(i.id,n);track('idee_bewertet',{sterne:n,beispiel:!!i.example});toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
     await loadIdeas();const fresh=IDEAS.find(x=>x.id===i.id);if(fresh&&cur==='idee'){const y=$('main').scrollTop;renderDetail(fresh);loadComments(i.id);$('main').scrollTop=y}});
   $('cform').addEventListener('submit',async e=>{e.preventDefault();const body=$('c-body').value.trim();if(!body){toast('Schreib erst etwas');return}
-    $('c-go').disabled=true;try{await api.comment(i.id,$('c-name').value.trim(),body);$('c-body').value='';toast('Kommentar ist online');loadComments(i.id)}catch(err){toast('Kommentar hat nicht geklappt')}finally{$('c-go').disabled=false}})}
+    $('c-go').disabled=true;try{await api.comment(i.id,$('c-name').value.trim(),body);track('kommentar_geschrieben');$('c-body').value='';toast('Kommentar ist online');loadComments(i.id)}catch(err){toast('Kommentar hat nicht geklappt')}finally{$('c-go').disabled=false}})}
 async function loadComments(id){let l=[];try{l=await api.comments(id)}catch(e){$('cms').innerHTML='<p class="note">Kommentare konnten nicht geladen werden.</p>';return}
   if(!$('cms'))return;
   $('cms').innerHTML=l.length?l.map(c=>`<div class="cm"><b>${esc(c.name||'Nachbar*in')}</b><small>${ago(c.created_at)}</small><p>${esc(c.body)}</p><button class="flag" data-flag="comment:${esc(c.id)}">Melden</button></div>`).join(''):'<p class="note">Noch keine Kommentare. Schreib den ersten!</p>'}
@@ -552,8 +564,8 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
 /* ================= App weiterempfehlen ================= */
 async function shareApp(){const url='https://baudirdeinviertel.de';
   const text=`Hey, kennst du schon „Bau dir dein Viertel“? Da kannst du Ideen für Ecken in Bonn sammeln: Foto machen, erzählen, was dich stört oder was du dir wünschst, und eine KI zeigt dir, wie es aussehen könnte. Schau mal rein und mach mit:\n${url}`;
-  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);toast('Einladung kopiert, ab in den Chat!')}catch(e){toast(url)}}
+  if(navigator.share){try{await navigator.share({text});track('app_empfohlen');return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);track('app_empfohlen');toast('Einladung kopiert, ab in den Chat!')}catch(e){toast(url)}}
 
 /* ================= Feedback ================= */
 const FK={idee:['💡','Idee'],problem:['🐞','Problem'],lob:['❤️','Lob'],sonstiges:['💬','Sonstiges']};
@@ -574,7 +586,7 @@ function fbItem(f){const k=FK[f.kind]||FK.sonstiges,on=!!me.fvoted[f.id];
 $('fb-sort').addEventListener('click',e=>{const a=e.target.closest('[data-fs]'),b=e.target.closest('[data-fk]');if(a)fbSort=a.dataset.fs;if(b)fbKind=b.dataset.fk;if(a||b)drawFeedback()});
 $('fb-list').addEventListener('click',async e=>{const b=e.target.closest('[data-vote]');if(!b)return;const id=b.dataset.vote;const f=FBS.find(x=>x.id===id);if(!f)return;
   const was=!!me.fvoted[id];if(was)delete me.fvoted[id];else me.fvoted[id]=1;f.votes=(f.votes||0)+(was?-1:1);save();b.outerHTML=fbItem(f).match(/<button class="vote[\s\S]*<\/button>/)[0];
-  try{const now=await api.voteFeedback(id);if(now!==!was){if(now)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}}catch(err){toast('Das hat nicht geklappt');if(was)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}});
+  try{const now=await api.voteFeedback(id);if(now)track('feedback_unterstuetzt');if(now!==!was){if(now)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}}catch(err){toast('Das hat nicht geklappt');if(was)me.fvoted[id]=1;else delete me.fvoted[id];save();drawFeedback()}});
 function drawFbKinds(){$('fb-kind').innerHTML=Object.entries(FK).map(([k,v])=>`<button class="chip${fbNewKind===k?' on':''}" data-nk="${k}" aria-pressed="${fbNewKind===k}">${v[0]} ${v[1]}</button>`).join('')}
 $('fb-kind').addEventListener('click',e=>{const b=e.target.closest('[data-nk]');if(b){fbNewKind=b.dataset.nk;drawFbKinds()}});
 $('fb-new').addEventListener('click',()=>{$('fb-err').textContent='';drawFbKinds();openSheet('fbsheet')});
@@ -589,6 +601,7 @@ $('fb-go').addEventListener('click',async()=>{if(fbSending)return;const body=$('
   if((upd||con)&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){$('fb-err').textContent='Bitte gib eine gültige E-Mail-Adresse an, oder nimm die Haken raus.';return}
   fbSending=true;$('fb-go').textContent='Wird gesendet …';$('fb-err').textContent='';
   try{await api.sendFeedback({id:uid(),kind:fbNewKind,body,name:$('fb-name').value.trim(),email:upd||con?mail:'',updates:upd,contact:con});
+    track('feedback_gegeben',{art:fbNewKind,will_updates:upd,will_kontakt:con});
     $('fb-body').value='';$('fb-upd').checked=false;$('fb-con').checked=false;$('fb-mail').value='';mailBox();closeSheets();
     toast('Danke für dein Feedback!');fbSort='neu';fbKind='alle';if(cur==='feedback')drawFeedback();else show('feedback')}
   catch(err){$('fb-err').textContent=err.message}
@@ -609,6 +622,8 @@ function route(){const h=location.hash.slice(1);
   if(['ideen','meine','karte','feedback'].includes(h)){if(h!==cur)show(h);return}
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
+track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
+  von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
 show('karte');
 }

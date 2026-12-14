@@ -53,12 +53,15 @@ a{color:var(--pri)}
     <p><b>Passwort</b> (das du bei Supabase als ADMIN_KEY hinterlegt hast)</p>
     <input type="password" id="pw" autocomplete="current-password" required>
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
-    <button class="main" style="width:100%">Anmelden</button>
+    <button type="submit" class="main" style="width:100%">Anmelden</button>
     <p class="err" id="lerr"></p>
+    <p style="font-size:12px;color:var(--mute)">Version 3</p>
   </form>
 </main>
 <script src="config.js"></script>
 <script>
+window.addEventListener('error',e=>{const l=document.getElementById('lerr');if(l)l.textContent='Technischer Fehler: '+(e.message||e);});
+window.addEventListener('unhandledrejection',e=>{const l=document.getElementById('lerr');if(l)l.textContent='Technischer Fehler: '+((e.reason&&e.reason.message)||e.reason);});
 (()=>{
 const CFG=window.BVI_CONFIG,U=CFG.supabaseUrl,K=CFG.supabaseAnonKey;
 const $=id=>document.getElementById(id);
@@ -66,11 +69,11 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const KIND={idee:'💡 Idee',problem:'🐞 Problem',lob:'❤️ Lob',sonstiges:'💬 Sonstiges'};
 const ST=['Neu','Angeschaut','In Arbeit','Umgesetzt'];
 let pw=localStorage.getItem('bvi-admin')||sessionStorage.getItem('bvi-admin')||'',D=null,tab='offen';
-const call=async(method,body)=>{const r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+const call=async(method,body)=>{let r;try{r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})}catch(e){throw new Error('Keine Verbindung zu Supabase ('+e.message+')')}
   const j=await r.json().catch(()=>({error:'Keine Antwort'}));if(!r.ok)throw Object.assign(new Error(j.error||'Fehler'),{status:r.status});return j};
 const date=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function load(){const btn=$('login')&&$('login').querySelector('button');if(btn){btn.disabled=true;btn.textContent='Wird geprüft …';$('lerr').textContent=''}
-  try{D=await call('GET');render()}
+  try{D=await call('GET');if(!D||!D.stats)throw new Error('Unerwartete Antwort: '+JSON.stringify(D).slice(0,120));render()}
   catch(e){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');pw='';
     if(!$('login'))location.reload();
     $('lerr').textContent=e.status===401?'Das Passwort passt nicht zu dem ADMIN_KEY bei Supabase. Achte auf Groß- und Kleinschreibung.':'Fehler: '+e.message;
