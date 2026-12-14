@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214m',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214n',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -222,12 +222,19 @@ function searchBox(form,input,res,onPick){let qT=null,qN=0;
 async function findPlace(q){await ensureGeo();try{const r=await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${BBOX}&limit=5&lang=de`)).json();
   const f=(r.features||[]).find(f=>whereIs(f.geometry.coordinates[1],f.geometry.coordinates[0]));if(!f)return null;return {lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],name:label(f.properties).t}}catch(e){return null}}
 // Standort: liefert {lat,lng} oder {error:Text}
+// Kurze Anleitung zum Freischalten, passend zum Browser
+function locHelp(){const u=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+  const app=/CriOS/.test(u)?'Chrome':/FxiOS/.test(u)?'Firefox':/EdgiOS/.test(u)?'Edge':/OPiOS|OPT\//.test(u)?'Opera':/DuckDuckGo/.test(u)?'DuckDuckGo':/Brave/.test(u)?'Brave':/GSA\//.test(u)?'Google':/Instagram|FBAN|FBAV/.test(u)?'Instagram/Facebook':'';
+  if(ios&&app)return ` (Freischalten: iPhone-Einstellungen → Apps → ${app} → Standort → „Beim Verwenden der App“.)`;
+  if(ios)return ' (Freischalten in Safari: auf „aA“ bzw. das Symbol links in der Adresszeile → Website-Einstellungen → Standort → Fragen. Oder: Einstellungen → Apps → Safari → Standort → Fragen.)';
+  if(/Android/.test(u))return ' (Freischalten: auf das Symbol links neben der Adresse tippen → Berechtigungen → Standort → Zulassen.)';
+  return ''}
 function getPos(){return new Promise(res=>{
   if(!window.isSecureContext)return res({error:'Der Standort geht nur über eine sichere Verbindung.'});
   if(!navigator.geolocation)return res({error:'Dein Browser kann den Standort nicht bestimmen.'});
   const ok=p=>res({lat:p.coords.latitude,lng:p.coords.longitude});
-  const fail=err=>{track('standort_fehler',{code:err&&err.code||0});res({error:err&&err.code===1
-    ?'Safari gibt deinen Standort für diese Seite gerade nicht frei. Kein Problem: Such den Ort oder zeig ihn auf der Karte. (Freischalten: in Safari auf „aA“ links in der Adresszeile → Website-Einstellungen → Standort → Fragen.)'
+  const fail=err=>{track('standort_fehler',{code:err&&err.code||0,browser:(navigator.userAgent.match(/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|Brave|GSA|Instagram|FBAV|Android|Safari/)||['?'])[0]});res({error:err&&err.code===1
+    ?'Dein Browser gibt deinen Standort für diese Seite gerade nicht frei. Kein Problem: Such den Ort oder zeig ihn auf der Karte.'+locHelp()
     :'Ich konnte deinen Standort gerade nicht bestimmen, z. B. drinnen oder ohne GPS-Empfang. Such den Ort einfach oder zeig ihn auf der Karte.',code:err&&err.code||0})};
   // Erst genau versuchen; klappt das nicht (kein GPS, Zeitüberschreitung), ungenauer nochmal
   navigator.geolocation.getCurrentPosition(ok,err=>{if(err&&err.code===1)return fail(err);
@@ -682,7 +689,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214m';
+const APPV='20261214n';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
