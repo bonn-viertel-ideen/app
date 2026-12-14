@@ -36,6 +36,9 @@ create table if not exists public.feedback_contact (
 alter table public.feedback_contact enable row level security;
 
 revoke all on public.feedback, public.feedback_votes, public.feedback_contact from anon, authenticated;
+-- Die Projekt-Übersicht (Funktion "projekt") liest mit der Service-Rolle
+grant all on public.feedback, public.feedback_votes, public.feedback_contact to service_role;
+grant select on public.feedback_public to service_role;
 
 drop view if exists public.feedback_public;
 create view public.feedback_public as
