@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214j',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214k',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -681,6 +681,12 @@ function route(){const h=location.hash.slice(1);
   if(['ideen','meine','karte','feedback'].includes(h)){if(h!==cur)show(h);return}
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
+// Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
+const APPV='20261214k';
+async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
+  if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
+    location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
+checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
