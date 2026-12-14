@@ -449,3 +449,12 @@ header.top #sharebtn{margin-right:0}
 /* hidden gilt immer, auch wenn eine Klasse display setzt */
 [hidden]{display:none!important}
 #w1-addlib svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px}
+
+/* "Ich stehe gerade davor": Kamera oder Mediathek */
+.photoopt{display:block;cursor:default}
+.po-head{display:flex;align-items:center;gap:14px}
+.po-btns{display:flex;gap:8px;margin-top:12px}
+.po-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--neon);color:#0b3c46;font-weight:800;font-size:15px;border-radius:12px;padding:12px 8px;cursor:pointer;text-align:center}
+.po-btn+.po-btn{background:rgba(255,255,255,.14);color:#fff}
+.po-btn svg{width:20px!important;height:20px!important;color:inherit!important}
+.po-btn:active{transform:scale(.98)}

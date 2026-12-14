@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214n',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214o',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -145,7 +145,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -322,7 +322,7 @@ function render1(){const has=!!W.place;
   $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').classList.toggle('wait',!has);
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
   $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
-  document.querySelector('#w1-pick label.opt.main').hidden=!!(W.photo&&!has);$('w1-libopt').hidden=!!(W.photo&&!has);
+  $('w1-photoopt').hidden=!!(W.photo&&!has);
   if(!has)return;
   $('w1-name').textContent=W.place.name||`Ort in ${W.place.o}`;$('w1-area').textContent=`${W.place.o} · ${BZN[W.place.b]}`;
   $('w1-img').hidden=!W.photo;if(W.photo)$('w1-img').src=W.photo;
@@ -361,8 +361,6 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   W.vision=null;W.before=null;
   if(W.place){render1();toast('Foto ist drin');return}
   if(gps){await ensureGeo();if(whereIs(gps.lat,gps.lng)){await setPlace(gps.lat,gps.lng,'');if(W&&W.place){track('ort_aus_foto');toast('Ort aus dem Foto übernommen');return}}}
-  // Ein Foto aus der Mediathek kann woanders entstanden sein: dann nicht den aktuellen Standort nehmen
-  if(lib){W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),200);return}
   W.msg1='Ich suche, wo du bist …';render1();
   const p=await getPos();if(!W)return;
   if(!p.error){await setPlace(p.lat,p.lng,'');if(W&&W.place)return}
@@ -689,7 +687,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214n';
+const APPV='20261214o';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

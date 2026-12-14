@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214n">
+<link rel="stylesheet" href="style.css?v=20261214o">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -109,8 +109,10 @@
           <h2 class="wh">Wo möchtest du etwas verändern?</h2>
           <div id="w1-pick">
             <div class="photoready" id="w1-ph" hidden><img id="w1-phimg" alt="Dein Foto"><span><b>Foto ist drin ✓</b><small><b style="display:inline;color:var(--ink)">Noch ein Schritt:</b> Wo hast du es gemacht? Such den Ort unten, nimm deinen Standort oder zeig ihn auf der Karte.</small></span></div>
-            <label class="opt main" for="photo-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg><span><b>Ich stehe gerade davor</b><small>Foto machen, der Ort wird automatisch erkannt</small></span></label>
-            <label class="opt" for="photo-lib" id="w1-libopt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span><b>Foto aus der Mediathek</b><small>Ein Foto, das du schon gemacht hast</small></span></label>
+            <div class="opt main photoopt" id="w1-photoopt">
+              <div class="po-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span><b>Ich stehe gerade davor</b><small>Foto vom Ort, der Ort wird automatisch erkannt</small></span></div>
+              <div class="po-btns"><label class="po-btn" for="photo-in" id="w1-cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Foto machen</label><label class="po-btn" for="photo-lib" id="w1-libopt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Aus der Mediathek</label></div>
+            </div>
             <p class="or">Ohne Foto: Wo soll sich etwas ändern?</p>
             <form class="search" id="w1-search" role="search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="w1-q" class="vh">Ort suchen</label>
@@ -244,7 +246,7 @@
       <p class="lead">1. Tipp auf das Plus und wähl einen Ort: Foto machen oder suchen.<br>2. Erzähl dem Begleiter, was dich dort stört oder was du dir wünschst. Tippen oder sprechen.<br>3. Die KI zeigt dir, wie der Ort aussehen könnte. Gefällt es dir nicht, lass nochmal malen.<br>4. Veröffentliche die Idee und lade Nachbarn ein. Mit 25 Bewertungen wird sie zur beliebten Idee. Beliebte Ideen sammeln wir und möchten sie perspektivisch gemeinsam mit der Stadt anschauen.</p>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt? Das geht am schnellsten über den Mängelmelder der Stadt Bonn: anliegen.bonn.de</p>
-      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 14n</span></p>
+      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 14o</span></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
     </div>
     <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
@@ -282,7 +284,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261214n"></script>
-<script src="app.js?v=20261214n"></script>
+<script src="config.js?v=20261214o"></script>
+<script src="app.js?v=20261214o"></script>
 </body>
 </html>
