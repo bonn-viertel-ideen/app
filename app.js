@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214q',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261214r',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -149,7 +149,7 @@ const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
   'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
-  'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'weiter_3',
+  'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'hauptknopf_bild','w3-cam':'foto_im_bildschritt','w3-lib':'foto_mediathek_im_bildschritt',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
   'd-share':'idee_teilen_detail','fb-new':'feedback_oeffnen','in-fb':'feedback_aus_so_gehts','fb-go':'feedback_senden','fb-mic':'mikrofon_feedback','inv-go':'app_empfehlen_meine','gonew':'idee_starten_meine',
   'rec-ok':'aufnahme_fertig','rec-x':'aufnahme_abbrechen','qu-go':'verwerfen_bestaetigt','qu-x':'verwerfen_abgebrochen','notice-ok':'hinweis_ok'};
@@ -362,6 +362,7 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
   track('foto_hinzugefuegt',{quelle:lib?'mediathek':'kamera'});
   W.vision=null;W.before=null;
+  if(W.place&&W.step===3){render3();paint();return}
   if(W.place){render1();toast('Foto ist drin');return}
   if(gps){await ensureGeo();if(whereIs(gps.lat,gps.lng)){await setPlace(gps.lat,gps.lng,'');if(W&&W.place){track('ort_aus_foto');toast('Ort aus dem Foto übernommen');return}}}
   W.msg1='Ich suche, wo du bist …';render1();
@@ -446,11 +447,9 @@ function render3(){
   if(!v&&W.photo&&!W.gen){$('vempty').style.backgroundImage=`url("${W.photo}")`;$('vempty').classList.add('ph')}else{$('vempty').style.backgroundImage='';$('vempty').classList.remove('ph')}
   $('aiwait').hidden=!W.gen;
   $('w3-err').hidden=!W.err;$('w3-err').textContent=W.err;
-  $('w3-fix').hidden=!W.vision;$('w3-fbgo').disabled=W.gen||$('w3-fb').value.trim().length<3;
-  if(!W.vision)$('w3-more').open=true;
-  $('w3-more').querySelector('summary').textContent=W.vision?'Ganz neu malen':'Dein Wunsch fürs Bild';
-  $('w3-again').textContent=W.vision?'Neu malen':'Bild malen';$('w3-again').disabled=W.gen;
-  $('w3-next').disabled=!W.vision||W.gen;
+  $('w3-fix').hidden=!W.vision;$('w3-wishbox').hidden=!!W.vision;
+  $('w3-real').hidden=!(W.vision&&!W.photo&&!W.gen);$('w3-again').hidden=!W.vision||W.gen;
+  w3Btn();
   if(cmp)setCmp(+$('cmpr').value)}
 function setCmp(v){$('vclip').style.clipPath=`inset(0 ${100-v}% 0 0)`}
 $('cmpr').addEventListener('input',e=>setCmp(+e.target.value));
@@ -464,15 +463,17 @@ async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim
       :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
     if(fix){W.vision=r.after;$('w3-fb').value='';toast('Bild angepasst')}
-    else{W.before=r.before||null;W.vision=r.after;W.paintedWish=wish;$('w3-more').open=false}
+    else{W.before=r.before||null;W.vision=r.after;W.paintedWish=wish}
     $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,sekunden:Math.round((Date.now()-t1)/1000)})}
   catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
-$('w3-again').addEventListener('click',()=>{W.err='';paint()});
-$('w3-fb').addEventListener('input',()=>{$('w3-fbgo').disabled=W.gen||$('w3-fb').value.trim().length<3});
-$('w3-fbgo').addEventListener('click',()=>{const t=$('w3-fb').value.trim();if(t.length>=3){W.err='';paint(t)}});
-$('w3-fbmic').addEventListener('click',()=>record($('w3-fbmic'),t=>{const a=$('w3-fb');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,400);$('w3-fbgo').disabled=W.gen||a.value.trim().length<3}));
-$('w3-next').addEventListener('click',()=>goStep(4));
+$('w3-again').addEventListener('click',()=>{const t=$('w3-fb').value.trim();if(t){W.wish=(W.wish+' '+t).trim();$('w3-wish').value=W.wish;$('w3-fb').value=''}W.err='';paint()});
+$('w3-fb').addEventListener('input',w3Btn);
+$('w3-fbmic').addEventListener('click',()=>record($('w3-fbmic'),t=>{const a=$('w3-fb');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,400);w3Btn()}));
+// Ein Hauptknopf, der immer das Naheliegende tut: malen, anpassen oder weiter
+function w3Mode(){if(!W)return 'next';if(!W.vision)return 'paint';return $('w3-fb').value.trim().length>=3?'fix':'next'}
+function w3Btn(){const m=w3Mode(),b=$('w3-next');b.textContent=m==='paint'?'Bild malen':m==='fix'?'Bild anpassen':'Gefällt mir, weiter';b.disabled=!!(W&&W.gen)}
+$('w3-next').addEventListener('click',()=>{const m=w3Mode();if(m==='paint'){W.err='';paint()}else if(m==='fix'){W.err='';paint($('w3-fb').value.trim())}else goStep(4)});
 $('w3-mic').addEventListener('click',()=>record($('w3-mic'),t=>{const a=$('w3-wish');a.value=(a.value.trim()?a.value.trim()+' ':'')+t;W.wish=a.value;render3()}));
 
 /* Schritt 4: Teilen */
@@ -756,7 +757,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214q';
+const APPV='20261214r';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

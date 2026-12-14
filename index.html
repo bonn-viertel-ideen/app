@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214q">
+<link rel="stylesheet" href="style.css?v=20261214r">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -169,19 +169,19 @@
           </div>
           <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Vision vergleichen"><div><span>← Heute</span><span>KI-Vision →</span></div></div>
           <div class="msgbox err" id="w3-err" hidden></div>
+          <div class="fix" id="w3-wishbox" hidden>
+            <label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label>
+            <div class="inrow"><textarea id="w3-wish" maxlength="600" placeholder="Zum Beispiel: Bänke, Bäume und ein buntes Wandbild."></textarea><button type="button" class="btn mic" id="w3-mic" aria-label="Einsprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+          </div>
           <div class="fix" id="w3-fix" hidden>
             <label class="f" for="w3-fb">Passt etwas nicht? Sag, was anders sein soll</label>
             <div class="inrow"><textarea id="w3-fb" maxlength="400" placeholder="Zum Beispiel: Das ist eine Hauptstraße, keine Fußgängerzone."></textarea><button type="button" class="btn mic" id="w3-fbmic" aria-label="Einsprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
-            <button class="btn sec" id="w3-fbgo" disabled>Bild anpassen</button>
           </div>
-          <details class="redo" id="w3-more">
-            <summary>Ganz neu malen</summary>
-            <div class="lblrow"><label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label><button type="button" class="micsm" id="w3-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
-            <textarea id="w3-wish" maxlength="600"></textarea>
-            <div class="row2"><button class="btn sec" id="w3-again">Neu malen</button></div>
-          </details>
+          <div class="real" id="w3-real" hidden><b>Erkennst du den Ort nicht wieder?</b> Ohne Foto kennt die KI den Ort nicht und erfindet die Umgebung. Mit einem Foto verwandelt sie deinen echten Ort.
+            <div class="po-btns"><label class="po-btn" for="photo-in" id="w3-cam">Foto machen</label><label class="po-btn" for="photo-lib" id="w3-lib">Aus der Mediathek</label></div></div>
+          <button type="button" class="link maplink" id="w3-again" hidden>Lieber ganz neu malen</button>
           <p class="note">Bitte keine Personen oder Autokennzeichen auf dem Foto. Foto und KI-Bild werden mit deiner Idee veröffentlicht.</p>
-          <div class="wbar"><button class="btn main" id="w3-next" disabled>Gefällt mir, weiter</button></div>
+          <div class="wbar"><button class="btn main" id="w3-next">Gefällt mir, weiter</button></div>
         </div>
 
         <!-- Schritt 4: Teilen -->
@@ -253,7 +253,7 @@
       </div>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt, z. B. ein Schlagloch oder eine defekte Laterne? Das geht am schnellsten über den <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder der Stadt Bonn</a>.</p>
-      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 14q</span></p>
+      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 14r</span></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
     </div>
     <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
@@ -296,7 +296,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261214q"></script>
-<script src="app.js?v=20261214q"></script>
+<script src="config.js?v=20261214r"></script>
+<script src="app.js?v=20261214r"></script>
 </body>
 </html>

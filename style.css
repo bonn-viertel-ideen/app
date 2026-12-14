@@ -474,3 +474,16 @@ header.top #sharebtn{margin-right:0}
 .antrag .warn{background:var(--card);border-left:4px solid var(--pri);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
 .abox .btn{width:100%;margin-top:8px}
 .abox .done{color:var(--ink);font-weight:700}
+
+/* Bild-Schritt: Hinweis Wiedererkennbarkeit */
+.real{background:var(--card);border-left:4px solid var(--pri);border-radius:12px;padding:10px 14px;margin:12px 0 0;font-size:14px;line-height:1.45}
+.real .po-btn{background:var(--deep);color:#fff;font-size:14px;padding:10px 6px}
+.real .po-btn+.po-btn{background:var(--chip);color:var(--pri)}
+/* Fortschritt oben: schlanke Balken statt Kreise */
+.stepper{display:flex!important;gap:6px!important;padding:2px 14px 10px!important;background:var(--deep)}
+.stepper[hidden]{display:none!important}
+.stepper li{flex:1;display:block!important;text-align:center;font-size:12px!important;font-weight:700;color:rgba(255,255,255,.55);padding:9px 0 0!important;border-radius:0!important;background:none!important;position:relative;white-space:nowrap}
+.stepper li::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:2px;background:rgba(255,255,255,.18)}
+.stepper li b{display:none!important}
+.stepper li.done{color:#fff}.stepper li.done::before{background:#fff}
+.stepper li.on{color:var(--neon)}.stepper li.on::before{background:var(--neon)}
