@@ -1,13 +1,14 @@
-// Supabase Edge Function "foto-ki": verwandelt ein Foto eines Ortes nach einem Wunsch in ein KI-Bild.
-// Ablauf: Foto speichern → Claude formuliert den Wunsch als Bildanweisung → FLUX.2 [pro] (Black Forest Labs, EU-Server)
+// Supabase Edge Function "foto-ki": zeigt, wie ein Ort nach einem Wunsch aussehen könnte.
+// Mit Foto: Foto speichern → Claude formuliert den Wunsch als Bildanweisung → FLUX.2 [pro] (Black Forest Labs, EU-Server)
 // bearbeitet das Foto → Ergebnis speichern → beide Adressen zurück an die App.
+// Ohne Foto: Claude beschreibt aus Wunsch und Ort eine ganze Szene, FLUX.2 malt sie neu.
 // Secrets (Edge Functions → Secrets): ANTHROPIC_API_KEY, BFL_API_KEY. SUPABASE_URL und
 // SUPABASE_SERVICE_ROLE_KEY stellt Supabase selbst bereit.
 // Kostenbremse: höchstens PRO_GERAET Bilder pro Gerät und GESAMT Bilder insgesamt in 24 Stunden.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const PRO_GERAET = 6;
+const PRO_GERAET = 10;
 const GESAMT = 150;
 const BFL = "https://api.eu.bfl.ai/v1/flux-2-pro";
 
@@ -20,6 +21,7 @@ Write the instruction in English, at most 70 words. Always:
 - keep the same camera position, perspective, light and the existing buildings, so the place stays recognisable;
 - describe only the changes the person wants (trees, benches, play equipment, water features, shade sails, bike racks, planters, lighting, small stages, café tables …) as realistic, high-quality, buildable urban design in a German city;
 - end with: "Photorealistic, natural daylight, no text, no logos."
+If there is no photo (the input says "Kein Foto"), write instead a full scene description (at most 90 words) of a typical, realistic street-level view of the named place type in Bonn, Germany (German residential or shopping street, typical facades, pavement), showing the wished changes, eye-level camera; end the same way.
 Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string.`;
 
 const SCHEMA = {
@@ -50,18 +52,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("Nur POST", 405);
 
-  let image: string, wish: string, device: string, w: number, h: number, before: string | null;
+  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean;
   try {
     const b = await req.json();
     image = typeof b.image === "string" ? b.image : "";
     before = typeof b.before === "string" && b.before.startsWith(Deno.env.get("SUPABASE_URL") + "/storage/v1/object/public/fotos/") ? b.before : null;
-    wish = String(b.wish || "").trim().slice(0, 400);
+    wish = String(b.wish || "").trim().slice(0, 600);
+    place = String(b.place || "").trim().slice(0, 120);
+    nophoto = b.nophoto === true;
     device = String(b.device || "");
     w = r16(+b.w || 1024);
     h = r16(+b.h || 768);
     if (wish.length < 3) return fail("Beschreib kurz, was du dir wünschst.", 400);
     if (device.length < 8 || device.length > 64) return fail("Ungültiges Gerät", 400);
-    if (!before && !image.startsWith("data:image/jpeg;base64,")) return fail("Bitte ein Foto als JPEG schicken", 400);
+    if (!nophoto && !before && !image.startsWith("data:image/jpeg;base64,")) return fail("Das Foto ist nicht angekommen. Mach es bitte nochmal.", 400);
   } catch {
     return fail("Ungültige Anfrage", 400);
   }
@@ -69,8 +73,8 @@ Deno.serve(async (req) => {
   // Kostenbremse
   const since = new Date(Date.now() - 864e5).toISOString();
   const [mine, all] = await Promise.all([
-    db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).gte("created_at", since),
-    db.from("vision_jobs").select("id", { count: "exact", head: true }).gte("created_at", since),
+    db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).neq("status", "sprache").gte("created_at", since),
+    db.from("vision_jobs").select("id", { count: "exact", head: true }).neq("status", "sprache").gte("created_at", since),
   ]);
   if ((mine.count ?? 0) >= PRO_GERAET) return fail(`Du hast heute schon ${PRO_GERAET} KI-Bilder erzeugt. Morgen geht es weiter!`, 429);
   if ((all.count ?? 0) >= GESAMT) return fail("Heute wurden schon sehr viele KI-Bilder erzeugt. Morgen geht es weiter!", 429);
@@ -79,7 +83,7 @@ Deno.serve(async (req) => {
 
   try {
     // 1. Foto speichern (beim zweiten Versuch mit demselben Foto wiederverwenden)
-    if (!before) {
+    if (!before && !nophoto) {
       const bytes = Uint8Array.from(atob(image.split(",")[1]), (c) => c.charCodeAt(0));
       if (bytes.length > 3_000_000) return fail("Das Foto ist zu groß.", 413);
       before = await upload(`${job}/vorher.jpg`, bytes);
@@ -93,7 +97,7 @@ Deno.serve(async (req) => {
       fallbacks: "default",
       system: SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: `Wunsch: ${wish}` }],
+      messages: [{ role: "user", content: `${nophoto ? "Kein Foto." : "Foto vorhanden."}\nOrt: ${place || "Bonn"}\nWunsch: ${wish}` }],
     });
     const text = msg.content.find((c) => c.type === "text");
     if (msg.stop_reason === "refusal" || !text || text.type !== "text") return fail("Diesen Wunsch kann ich nicht umsetzen. Versuch es anders.", 422);
@@ -105,7 +109,7 @@ Deno.serve(async (req) => {
     const start = await fetch(BFL, {
       method: "POST",
       headers: { "x-key": key, accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: plan.prompt, input_image: before, width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
+      body: JSON.stringify({ prompt: plan.prompt, ...(before ? { input_image: before } : {}), width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
     });
     if (start.status === 402) { console.error("BFL: Guthaben leer"); return fail("Die Foto-KI macht gerade Pause. Versuch es später nochmal.", 503); }
     if (!start.ok) { console.error("BFL Start", start.status, await start.text()); return fail("Die Foto-KI ist gerade nicht erreichbar.", 502); }

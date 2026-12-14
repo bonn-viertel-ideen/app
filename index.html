@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261211b">
+<link rel="stylesheet" href="style.css?v=20261214a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -37,12 +37,12 @@
 <div class="wrap">
   <section class="intro">
     <h1>Bau dir dein Viertel</h1>
-    <p>Wie könnte dieser Platz aussehen? Tipp irgendwo in Bonn auf die Karte, gestalte den Ort, teile ihn mit den Nachbarn und hol Punkte für deinen Ortsteil.</p>
+    <p>Wie könnte diese Ecke aussehen? Such einen Ort in Bonn oder mach ein Foto, erzähl dem Begleiter, was du dir wünschst, und die KI zeigt dir, wie es aussehen könnte.</p>
     <ol>
-      <li><b>1</b><span>Mit dem Begleiter losspinnen oder direkt einen Ort wählen</span></li>
-      <li><b>2</b><span>Mit Stickern gestalten, Vorher und Nachher vergleichen</span></li>
-      <li><b>3</b><span>Teilen, kommentieren, Sterne vergeben</span></li>
-      <li><b>4</b><span>Ab 25 Bewertungen wird sie zur beliebten Idee. Die sammeln wir, perspektivisch gemeinsam mit der Stadt.</span></li>
+      <li><b>1</b><span>Ort wählen: Foto machen oder suchen</span></li>
+      <li><b>2</b><span>Dem Begleiter erzählen, was dich stört oder was du dir wünschst</span></li>
+      <li><b>3</b><span>Die KI zeigt, wie es aussehen könnte</span></li>
+      <li><b>4</b><span>Teilen, Sterne sammeln, Nachbarn einladen</span></li>
     </ol>
     <small>Beta-Version · ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Am Handy öffnen: einfach den Link antippen.</small>
   </section>
@@ -53,37 +53,31 @@
       <svg class="logo" id="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#c6f432"/><path d="M8 25V15l5-4 5 4v10z" fill="#0b3c46"/><path d="M18 25v-7l4-3 4 3v7z" fill="#0e6470"/><circle cx="25" cy="9" r="2.6" fill="#0b3c46"/></svg>
       <h2 id="ttl">Bau dir dein Viertel</h2>
       <span class="sp"></span>
-      <span class="pill" id="pill" hidden>Demo</span>
-      <button class="info" id="infobtn" aria-label="So geht's"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      <span class="pill" id="pill" hidden>Beta</span>
+      <button class="info" id="closebtn" hidden aria-label="Abbrechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
+    <ol class="stepper" id="stepper" hidden>
+      <li data-st="1"><b>1</b>Ort</li><li data-st="2"><b>2</b>Wunsch</li><li data-st="3"><b>3</b>Bild</li><li data-st="4"><b>4</b>Teilen</li>
+    </ol>
     <main id="main">
+      <!-- ============ Entdecken ============ -->
       <section class="scr" id="s-karte">
-        <div class="nudgebox">
-          <button class="nudge" id="nudge">
-            <span class="nudge-h"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#c6f432"/><path d="M10 15a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6h-5l-6 5v-5a6 6 0 0 1-3-5z" fill="#0b3c46"/><circle cx="16" cy="18" r="1.8" fill="#c6f432"/><circle cx="24" cy="18" r="1.8" fill="#c6f432"/></svg>Dein Viertel-Begleiter fragt:</span>
-            <b id="nudge-q">Was hat dich diese Woche im Viertel genervt?</b>
-            <span class="nudge-in"><span>Antworten: tippen oder sprechen</span><i class="nudge-mic" id="nudge-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i></span>
-          </button>
-          <button class="nudge-next" id="nudge-next" type="button" aria-label="Andere Frage">↻</button>
-        </div>
+        <button class="cta" id="cta">
+          <span class="cta-t">Was möchtest du in deinem Viertel verändern?</span>
+          <span class="cta-s">Foto machen oder Ort suchen, erzählen, die KI zeigt dir, wie es aussehen könnte.</span>
+          <span class="cta-b">Idee starten <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </button>
+        <h3 class="sh3">Ideen auf der Karte</h3>
         <form class="search" id="search" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="q" class="vh">Ort suchen</label>
-          <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Ort suchen: Straße, Schule, Laden …">
-          <label class="camb" for="photo-start" aria-label="Foto vom Ort machen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg></label>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="q" class="vh">Ort auf der Karte suchen</label>
+          <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Auf der Karte suchen …">
         </form>
         <div class="results" id="results" hidden></div>
-        <input type="file" id="photo-start" accept="image/*" capture="environment" hidden>
-        <input type="file" id="photo-spot" accept="image/*" capture="environment" hidden>
-        <div class="chips" id="vfilter"></div>
         <div class="mapwrap">
           <div class="map" id="map" role="application" aria-label="Karte von Bonn"></div>
           <div class="spot" id="spot" hidden>
             <div class="spot-t"><b id="spot-t"></b><small id="spot-d"></small></div>
-            <p class="spot-q" id="spot-q">Was soll hier entstehen?</p>
-            <div class="spot-a">
-              <label class="btn main" for="photo-spot" id="spot-photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Foto machen</label>
-              <button class="btn sec" id="spot-go">Ohne Foto gestalten</button>
-            </div>
+            <button class="btn main" id="spot-go">Hier eine Idee starten</button>
             <button class="spot-x" id="spot-x" aria-label="Schließen">×</button>
           </div>
           <div class="pcard" id="pcard" hidden>
@@ -93,50 +87,88 @@
             <button class="spot-x" id="pc-x" aria-label="Schließen">×</button>
           </div>
         </div>
-        <p class="legend"><span class="lgp"></span>Idee aus der Nachbarschaft <span class="lgp ex"></span>Beispielidee · Tipp auf einen Pin</p>
-        <p class="note" id="map-note"></p>
+        <p class="legend"><span class="lgp"></span>Idee aus der Nachbarschaft <span class="lgp ex"></span>Beispielidee</p>
       </section>
 
-      <section class="scr" id="s-bau">
-        <p class="hint" id="bau-hint" hidden></p>
-        <div class="stage" id="stagebox"><svg id="stage" viewBox="0 0 360 270" aria-label="Gestaltungsfläche"></svg><div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span></div></div>
-        <button class="btn ai" id="t-ai" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span id="t-ai-t">KI-Vision: So könnte es aussehen</span></button>
-        <div class="cmp" id="cmp"><input type="range" id="cmpr" min="0" max="360" value="180" aria-label="Vorher und Nachher vergleichen"><div><span>Nachher</span><span>Vorher</span></div></div>
-        <div class="tools">
-          <button class="tool" id="t-undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 7H4V2M4 7a9 9 0 1 1-1 7"/></svg>Rückgängig</button>
-          <button class="tool" id="t-dice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="16" cy="16" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>Überrasch mich</button>
-          <button class="tool" id="t-cmp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 2v20"/></svg>Vorher/Nachher</button>
-          <label class="tool" for="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Eigenes Foto</label>
-          <input type="file" id="photo" accept="image/*" hidden>
-          <button class="tool" id="t-draw" hidden>Zeichnung</button>
-          <button class="tool" id="t-unvis" hidden>Sticker statt KI</button>
+      <!-- ============ Neue Idee: 4 Schritte ============ -->
+      <section class="scr" id="s-neu">
+        <!-- Schritt 1: Ort -->
+        <div class="step" id="w1">
+          <h2 class="wh">Wo möchtest du etwas verändern?</h2>
+          <div id="w1-pick">
+            <label class="opt main" for="photo-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg><span><b>Ich stehe gerade davor</b><small>Foto machen, der Ort wird automatisch erkannt</small></span></label>
+            <button class="opt" id="w1-loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span><b>Meinen Standort nehmen</b><small>Ohne Foto, das kannst du später noch machen</small></span></button>
+            <p class="or">oder einen Ort suchen</p>
+            <form class="search" id="w1-search" role="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="w1-q" class="vh">Ort suchen</label>
+              <input id="w1-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Straße, Laden, Schule, Platz …">
+            </form>
+            <div class="results" id="w1-res" hidden></div>
+          </div>
+          <div class="msgbox" id="w1-msg" hidden></div>
+          <div id="w1-place" hidden>
+            <div class="placecard">
+              <div class="pmap" id="pmap" aria-label="Kleine Karte mit deinem Ort"></div>
+              <div class="pc-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+                <span><b id="w1-name"></b><small id="w1-area"></small></span>
+                <button class="link" id="w1-change">Ändern</button>
+              </div>
+              <p class="note" style="margin:0 12px 10px">Passt der Punkt nicht genau? Tipp auf die richtige Stelle in der kleinen Karte.</p>
+            </div>
+            <div class="photorow" id="w1-photo">
+              <img id="w1-img" alt="Dein Foto" hidden>
+              <label class="btn sec" for="photo-in" id="w1-addphoto"></label>
+            </div>
+          </div>
+          <input type="file" id="photo-in" accept="image/*" capture="environment" hidden>
+          <div class="wbar"><button class="btn main" id="w1-next" disabled>Weiter</button></div>
         </div>
-        <div class="seltools" id="seltools">
-          <span id="selname">Sticker</span>
-          <button id="k-minus" aria-label="Kleiner">−</button>
-          <button id="k-plus" aria-label="Größer">+</button>
-          <button id="k-flip" aria-label="Spiegeln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v18M8 7L3 12l5 5zM16 7l5 5-5 5z"/></svg></button>
-          <button id="k-del" aria-label="Löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
-        </div>
-        <div class="chips bgchips" id="bgchips"></div>
-        <div class="tray" id="tray"></div>
-        <div class="bar1"><button class="btn main" id="to-why">Weiter</button></div>
-      </section>
 
-      <section class="scr" id="s-why">
-        <div class="mini" id="whyprev"></div>
-        <p class="note" id="why-photo" hidden></p>
-        <label class="f" for="w-title">Wie heißt deine Idee?</label>
-        <input class="t" id="w-title" maxlength="60" placeholder="zum Beispiel: Schattiger Treffpunkt">
-        <label class="f">Was fehlt dir hier?</label>
-        <div class="chips" id="w-need"></div>
-        <label class="f">Für wen wäre das gut?</label>
-        <div class="chips" id="w-who"></div>
-        <div class="lblrow"><label class="f" for="w-text">Erzähl kurz, warum (freiwillig)</label><button type="button" class="micsm" id="w-mic" aria-label="Einsprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
-        <textarea id="w-text" maxlength="400" placeholder="Hier sitzen nachmittags viele Eltern in der prallen Sonne …"></textarea>
-        <p class="note">Bitte keine Namen oder Fotos von Personen. Deine Idee ist öffentlich sichtbar.</p>
-        <p class="err" id="w-err"></p>
-        <div class="bar1"><button class="btn main" id="w-send">Idee veröffentlichen</button></div>
+        <!-- Schritt 2: Wunsch mit dem Begleiter -->
+        <div class="step chat" id="w2">
+          <div id="log" class="log" aria-live="polite"></div>
+          <div class="chips" id="cchips"></div>
+          <form class="say" id="say">
+            <label for="say-in" class="vh">Deine Antwort</label>
+            <textarea id="say-in" class="t" rows="1" maxlength="600" placeholder="Schreib oder tipp aufs Mikrofon …"></textarea>
+            <button type="button" class="btn mic" id="say-mic" aria-label="Sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+            <button class="btn main send" id="say-go" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <button class="btn ghost" id="w2-skip" hidden>Weiter zum Bild</button>
+        </div>
+
+        <!-- Schritt 3: KI-Bild -->
+        <div class="step" id="w3">
+          <div class="vstage" id="vstage">
+            <img id="v-img" alt="KI-Vision: so könnte der Ort aussehen" hidden>
+            <div class="vclip" id="vclip" hidden><img id="v-before" alt="Dein Foto, wie es heute aussieht"></div>
+            <span class="vlbl" id="v-lbl" hidden>KI-Vision</span>
+            <div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span><small>Das dauert etwa 20 Sekunden.</small></div>
+            <div class="vempty" id="vempty">Hier erscheint gleich dein Bild.</div>
+          </div>
+          <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Vision vergleichen"><div><span>← Heute</span><span>KI-Vision →</span></div></div>
+          <div class="msgbox err" id="w3-err" hidden></div>
+          <div class="lblrow"><label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label><button type="button" class="micsm" id="w3-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
+          <textarea id="w3-wish" maxlength="600"></textarea>
+          <div class="row2"><button class="btn sec" id="w3-again">Nochmal malen</button></div>
+          <p class="note">Bitte keine Personen oder Autokennzeichen auf dem Foto. Foto und KI-Bild werden mit deiner Idee veröffentlicht.</p>
+          <div class="wbar"><button class="btn main" id="w3-next" disabled>Gefällt mir, weiter</button></div>
+        </div>
+
+        <!-- Schritt 4: Teilen -->
+        <div class="step" id="w4">
+          <div class="mini" id="w4-prev"></div>
+          <label class="f" for="w-title">Name deiner Idee</label>
+          <input class="t" id="w-title" maxlength="60" placeholder="zum Beispiel: Wandbild statt grauer Wand">
+          <div class="lblrow"><label class="f" for="w-text">Warum ist dir das wichtig?</label><button type="button" class="micsm" id="w-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
+          <textarea id="w-text" maxlength="400"></textarea>
+          <label class="f">Für wen wäre das gut? <span class="opt-l">(freiwillig, mehrere möglich)</span></label>
+          <div class="chips" id="w-who"></div>
+          <p class="note">Bitte keine Namen von Personen. Deine Idee ist öffentlich sichtbar.</p>
+          <p class="err" id="w-err"></p>
+          <div class="wbar"><button class="btn main" id="w-send">Idee veröffentlichen</button></div>
+        </div>
       </section>
 
       <section class="scr ok" id="s-ok">
@@ -154,54 +186,28 @@
       </section>
 
       <section class="scr" id="s-idee"><div id="detail"></div></section>
-
-      <section class="scr chat" id="s-begleiter">
-        <div id="log" class="log" aria-live="polite"></div>
-        <div class="chips" id="cchips"></div>
-        <form class="say" id="say">
-          <label for="say-in" class="vh">Nachricht an den Begleiter</label>
-          <input id="say-in" class="t" maxlength="500" placeholder="Sprich oder schreib einfach los …" autocomplete="off">
-          <button type="button" class="btn sec mic" id="say-mic" aria-label="Sprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-          <button class="btn main" id="say-go" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </form>
-      </section>
-
       <section class="scr" id="s-meine"><div id="mine"></div></section>
     </main>
+    <div class="recbar" id="recbar" hidden>
+      <span class="rdot"></span><b id="rec-t">0:00</b><span class="rec-s" id="rec-s">Ich höre zu. Pausen sind okay.</span>
+      <button class="btn sec" id="rec-x">Abbrechen</button><button class="btn main" id="rec-ok">Fertig</button>
+    </div>
     <nav class="tabs" id="tabs">
       <button data-go="karte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Karte</button>
       <button data-go="ideen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideen</button>
       <button class="plus" data-go="neu" aria-label="Neue Idee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button data-go="begleiter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-5 4v-4a3 3 0 0 1-2-3z"/><path d="M9 10h.01M15 10h.01" stroke-linecap="round" stroke-width="3"/></svg>Begleiter</button>
       <button data-go="meine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Meine</button>
+      <button data-go="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>So geht's</button>
     </nav>
     <div class="scrim" id="scrim"></div>
-    <div class="sheet" id="start" role="dialog" aria-labelledby="st-t">
-      <div class="grab"></div>
-      <h3 id="st-t">Wo ist deine Idee?</h3>
-      <div class="starts">
-        <label class="startb" for="photo-start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg><span><b>Foto vom Ort machen</b><small>Du stehst gerade dort? Die App erkennt den Ort.</small></span></label>
-        <button class="startb" id="st-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span><b>Ort suchen</b><small>Straße, Hausnummer, Schule, Laden, Platz …</small></span></button>
-        <button class="startb" id="st-map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span><b>Auf der Karte zeigen</b><small>Tipp einfach auf die Stelle.</small></span></button>
-      </div>
-    </div>
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
       <div class="grab"></div>
       <h3 id="in-t">So geht's</h3>
-      <p class="lead">1. Wähle einen Ort auf der Karte oder erzähl dem Begleiter, was dich im Viertel stört oder was du dir wünschst.<br>2. Tippe Sticker an und zieh sie an ihren Platz. Weiter vorne werden sie größer.<br>3. Veröffentliche die Idee und lade Nachbarn ein. Alle können kommentieren und Sterne vergeben.<br>4. Mit 25 Bewertungen wird eine Idee zur beliebten Idee. Beliebte Ideen sammeln wir und möchten sie perspektivisch gemeinsam mit der Stadt anschauen.</p>
+      <p class="lead">1. Tipp auf das Plus und wähl einen Ort: Foto machen oder suchen.<br>2. Erzähl dem Begleiter, was dich dort stört oder was du dir wünschst. Tippen oder sprechen.<br>3. Die KI zeigt dir, wie der Ort aussehen könnte. Gefällt es dir nicht, lass nochmal malen.<br>4. Veröffentliche die Idee und lade Nachbarn ein. Mit 25 Bewertungen wird sie zur beliebten Idee. Beliebte Ideen sammeln wir und möchten sie perspektivisch gemeinsam mit der Stadt anschauen.</p>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt? Das geht am schnellsten über den Mängelmelder der Stadt Bonn: anliegen.bonn.de</p>
       <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
-    </div>
-    <div class="sheet" id="aisheet" role="dialog" aria-labelledby="ai-t">
-      <div class="grab"></div>
-      <h3 id="ai-t">Was wünschst du dir hier?</h3>
-      <p class="lead">Beschreib in deinen Worten, wie der Ort aussehen soll. Die KI verwandelt dein Foto.</p>
-      <div class="lblrow"><label class="f" for="ai-wish">Dein Wunsch</label><button type="button" class="micsm" id="ai-mic" aria-label="Einsprechen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Einsprechen</button></div>
-      <textarea id="ai-wish" maxlength="400" placeholder="Zum Beispiel: Bäume, eine lange Holzbank und ein Trinkbrunnen, weniger Asphalt"></textarea>
-      <p class="note">Bitte keine Personen oder Autokennzeichen auf dem Foto. Foto und KI-Bild werden gespeichert und mit deiner Idee veröffentlicht. Höchstens 6 Bilder pro Tag.</p>
-      <div class="row"><button class="btn sec" id="ai-x">Abbrechen</button><button class="btn main" id="ai-go">Bild erzeugen</button></div>
     </div>
     <div class="sheet" id="rep" role="dialog" aria-labelledby="rep-t">
       <div class="grab"></div>
@@ -210,12 +216,18 @@
       <div class="chips" id="rep-r"></div>
       <div class="row"><button class="btn sec" id="rep-x">Abbrechen</button><button class="btn main" id="rep-go">Melden</button></div>
     </div>
+    <div class="sheet" id="quit" role="dialog" aria-labelledby="qu-t">
+      <div class="grab"></div>
+      <h3 id="qu-t">Idee verwerfen?</h3>
+      <p class="lead">Dein Ort, dein Gespräch und dein Bild gehen dann verloren.</p>
+      <div class="row"><button class="btn sec" id="qu-x">Weitermachen</button><button class="btn main" id="qu-go">Verwerfen</button></div>
+    </div>
     <div class="conf" id="conf"></div>
     <div class="toast" id="toast" role="status"></div>
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261211b"></script>
-<script src="app.js?v=20261211b"></script>
+<script src="config.js?v=20261214a"></script>
+<script src="app.js?v=20261214a"></script>
 </body>
 </html>

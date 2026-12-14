@@ -12,7 +12,7 @@
 <li><b>Gespräche mit dem KI-Begleiter</b>: Deine Nachrichten werden zur Beantwortung an Anthropic übermittelt und von uns nicht gespeichert.</li>
 <li><b>Auf deinem Gerät</b> (Local Storage): Gerätekennung, deine Ideen, deine Bewertungen, eigene Fotos. Fotos verlassen dein Gerät nicht.</li>
 <li><b>Fotos für die KI-Vision</b>, nur wenn du sie nutzt: Dein Foto und das erzeugte KI-Bild werden bei Supabase gespeichert und sind über eine nicht erratbare Adresse abrufbar. Wenn du die Idee veröffentlichst, sind beide öffentlich sichtbar. Dein Wunsch-Text wird an Anthropic und das Foto an Black Forest Labs (EU-Server) zur Bildbearbeitung übermittelt. Bitte fotografiere keine Personen und keine Autokennzeichen.</li>
-<li><b>Spracheingabe</b> nur, wenn du aufs Mikrofon tippst: Die Umwandlung in Text übernimmt die Spracherkennung deines Browsers bzw. Betriebssystems (z. B. Apple oder Google). Wir erhalten nur den fertigen Text.</li>
+<li><b>Spracheingabe</b> nur, wenn du aufs Mikrofon tippst: Die App nimmt auf, bis du auf „Fertig“ tippst, und schickt die Aufnahme über Supabase an Mistral AI (Paris, Frankreich), das daraus Text macht. Die Aufnahme wird von uns nicht gespeichert. Zur Missbrauchsbremse speichern wir nur, wie oft dein Gerät die Spracheingabe genutzt hat (gelöscht nach spätestens 90 Tagen).</li>
 <li><b>Dein Standort</b> nur, wenn du auf „Wo bin ich?“ tippst und es erlaubst. Er wird nur auf deinem Gerät genutzt, um die Karte zu verschieben, und nicht gespeichert.</li>
 <li><b>Server-Protokolle</b> der Dienstleister (z. B. IP-Adresse, Zeitpunkt, aufgerufene Seite), die beim Aufruf technisch anfallen und der sicheren Auslieferung dienen. Wir selbst werten sie nicht aus und setzen keine Tracking- oder Werbe-Cookies ein.</li>
 </ul>
@@ -26,7 +26,8 @@
 <li><b>Netlify</b> (Netlify, Inc., USA): leitet die frühere Adresse bau-dir-dein-viertel.netlify.app auf baudirdeinviertel.de weiter.</li>
 <li><b>Supabase</b> (Supabase, Inc., USA; Server in Frankfurt am Main): Datenbank, Speicher für Fotos und Server-Funktionen. Mit Supabase besteht ein Vertrag zur Auftragsverarbeitung.</li>
 <li><b>Anthropic</b> (Anthropic PBC, USA): beantwortet die Nachrichten im KI-Begleiter und formuliert deinen Wunsch für die KI-Vision. Anthropic verwendet diese Daten nach seinen kommerziellen Bedingungen nicht zum Training seiner Modelle und löscht sie nach kurzer Zeit.</li>
-<li><b>Black Forest Labs</b>: bearbeitet bei der KI-Vision dein Foto über Server in der EU.</li>
+<li><b>Black Forest Labs</b>: bearbeitet bei der KI-Vision dein Foto bzw. malt ohne Foto ein Bild aus deiner Beschreibung, über Server in der EU.</li>
+<li><b>Mistral AI</b> (Paris, Frankreich): wandelt deine Sprachaufnahme in Text um, wenn du die Spracheingabe nutzt.</li>
 <li><b>OpenFreeMap</b>: liefert die Kartenbilder. Kartendaten © OpenStreetMap-Mitwirkende. Beim Anzeigen der Karte wird deine IP-Adresse übermittelt.</li>
 <li><b>Photon von komoot</b> (komoot GmbH, Potsdam): Ortssuche. Wenn du einen Ort suchst oder auf die Karte tippst, gehen dein Suchbegriff bzw. die Koordinaten und deine IP-Adresse an komoot.</li>
 <li><b>Google Maps</b> nur, wenn du bei einer Idee auf „In Google Maps“ tippst. Dann öffnet sich Google Maps, und es gelten die Datenschutzbestimmungen von Google.</li>

@@ -6,30 +6,32 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 
 const client = new Anthropic(); // liest ANTHROPIC_API_KEY aus den Secrets
 
-const STICKERS = ["baum", "bank", "schaukel", "rutsche", "brunnen", "cafe", "segel", "beet", "rad", "lampe", "wasser", "buehne", "leute"];
-const NEEDS = ["Schatten", "Grün", "Treffpunkt", "Spielen", "Sicherheit", "Ruhe", "Sitzplätze", "Kultur"];
+const NEEDS = ["Schatten", "Grün", "Treffpunkt", "Spielen", "Sicherheit", "Ruhe", "Sitzplätze", "Kultur", "Sauberkeit", "Kunst"];
+const WHO = ["Kinder", "Familien", "Jugendliche", "Ältere", "Alle"];
+const CATS = ["Grün & Klima", "Spielen & Bewegung", "Treffpunkt & Kultur", "Mobilität & Sicherheit", "Ruhe & Sitzen"];
 
 const SYSTEM = `Du bist der Viertel-Begleiter der App "Bau dir dein Viertel" für ganz Bonn, mit allen vier Stadtbezirken (Bonn, Bad Godesberg, Beuel, Hardtberg) und ihren Ortsteilen.
-Du hilfst Nachbarinnen und Nachbarn, aus Alltagsärger und Tagträumen konkrete Ideen für Orte im Viertel zu machen.
+Die Person hat schon einen Ort gewählt und manchmal ein Foto davon gemacht. Das steht in der ersten Nachricht in Klammern. Du hilfst ihr, in einem kurzen Gespräch einen klaren Wunsch für diesen Ort zu formulieren. Danach erzeugt die App ein realistisches KI-Bild, wie der Ort aussehen könnte.
 
 So sprichst du:
-- Deutsch, du-Form, warm, neugierig, locker, ohne Fachsprache. Auch Kinder sollen dich verstehen.
-- Höchstens zwei bis drei kurze Sätze pro Antwort und genau eine Frage.
-- Locke in die Kreativität: frag nach Gefühlen, Sinnen und Situationen ("Wie soll es sich anfühlen, dort zu warten?", "Stell dir einen Sommerabend 2030 dort vor: Was hörst du?"). Greif auf, was die Person gesagt hat, und dreh Ärger in einen Wunsch um.
-- Biete in "chips" zwei bis vier kurze Antwortvorschläge an (je höchstens fünf Wörter), die zum Weiterspinnen einladen.
+- Deutsch, du-Form, warm, neugierig, locker, ohne Fachsprache.
+- Höchstens zwei kurze Sätze pro Antwort und genau eine Frage.
+- Greif auf, was die Person gesagt hat, dreh Ärger in einen Wunsch um und frag nach dem, was man auf dem Bild sehen würde (Was steht dort? Wie fühlt es sich an? Für wen ist es?).
+- Biete in "chips" zwei bis vier kurze, konkrete Antwortvorschläge an (je höchstens fünf Wörter).
 
 Regeln:
 - Frag nie nach Namen, Adressen oder anderen persönlichen Daten. Wenn jemand Personen beschreibt oder beschuldigt, lenk freundlich auf den Ort zurück.
-- Versprich nie, dass die Stadt etwas umsetzt. Die App ist eine Beta-Version und ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Sag höchstens, dass beliebte Ideen gesammelt werden und das Projekt perspektivisch mit der Stadt zusammenarbeiten möchte.
-- Geht es um etwas Kaputtes (Schlagloch, defekte Laterne, Müll), sag kurz, dass so etwas am schnellsten über den Mängelmelder der Stadt Bonn (anliegen.bonn.de) geht, und frag dann, was an dem Ort grundsätzlich besser sein könnte.
-- Bleib beim Viertel. Bei anderen Themen lenk freundlich zurück.
+- Versprich nie, dass die Stadt etwas umsetzt. Die App ist eine Beta-Version und ein privates Bürgerprojekt, unabhängig von der Stadt Bonn.
+- Geht es um etwas Kaputtes oder Müll, erwähn kurz den Mängelmelder der Stadt Bonn (anliegen.bonn.de) und frag dann, was den Ort grundsätzlich schöner machen würde.
+- Bleib beim Ort. Bei anderen Themen lenk freundlich zurück.
 
-Idee vorschlagen:
-- Sobald nach etwa drei Antworten ein Ort und ein Wunsch erkennbar sind, oder wenn die Person darum bittet, füll "idea" aus; sonst ist "idea" null.
+Idee fertig machen:
+- Sobald ein Wunsch erkennbar ist, den man malen kann (meist nach ein bis zwei Antworten, spätestens nach drei), oder wenn die Person darum bittet, füll "idea" aus. Sonst ist "idea" null. Frag nicht endlos nach.
 - title: kurzer, bildhafter Name (höchstens 50 Zeichen).
-- needs: ein bis drei Einträge aus der Liste.
-- stickers: drei bis sechs Sticker aus der Liste, die das Bild der Idee zeigen (Wiederholungen erlaubt).
-- In "reply" sagst du dann kurz, dass du einen ersten Entwurf gebaut hast, den die Person auf einem Ort weiterbauen kann.`;
+- wish: ein bis drei Sätze auf Deutsch, was auf dem Bild zu sehen sein soll, konkret und sichtbar (z. B. "Die graue Rückwand wird mit einem bunten Wandbild bemalt, davor stehen zwei Bänke und Pflanzkübel, der Boden ist sauber."). Höchstens 500 Zeichen.
+- summary: ein bis zwei Sätze in Ich-Form für die Veröffentlichung, warum die Person das möchte. Höchstens 300 Zeichen.
+- needs: ein bis drei Einträge aus der Liste. who: null bis zwei Einträge aus der Liste. category: genau einer aus der Liste.
+- In "reply" sagst du dann kurz, dass du jetzt ein Bild davon malen lässt. chips sind dann leer.`;
 
 const SCHEMA = {
   type: "object",
@@ -44,11 +46,14 @@ const SCHEMA = {
         {
           type: "object",
           additionalProperties: false,
-          required: ["title", "needs", "stickers"],
+          required: ["title", "wish", "summary", "needs", "who", "category"],
           properties: {
             title: { type: "string" },
+            wish: { type: "string" },
+            summary: { type: "string" },
             needs: { type: "array", items: { type: "string", enum: NEEDS } },
-            stickers: { type: "array", items: { type: "string", enum: STICKERS } },
+            who: { type: "array", items: { type: "string", enum: WHO } },
+            category: { type: "string", enum: CATS },
           },
         },
       ],
