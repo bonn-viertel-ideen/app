@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261214r">
+<link rel="stylesheet" href="style.css?v=20261215a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -133,6 +133,9 @@
               </div>
               <p class="note" style="margin:0 12px 10px">Passt der Punkt nicht genau? Halt den Pin gedrückt und zieh ihn an die richtige Stelle.</p>
             </div>
+            <div class="real phototip" id="w1-tip" hidden><b>📸 Mach ein Foto von dem Ort.</b> Nur dann zeigt die KI deinen echten Ort, mit den Häusern, Wegen und Bänken, die wirklich da sind. Ohne Foto erfindet sie die Umgebung.
+              <div class="po-btns"><label class="po-btn" for="photo-in" id="w1-tipcam">Foto machen</label><label class="po-btn" for="photo-lib" id="w1-tiplib">Aus der Mediathek</label></div>
+              <p class="note" style="margin:8px 0 0">Gerade nicht vor Ort? Ein Foto aus deiner Mediathek geht auch, wenn du die Stelle schon mal fotografiert hast.</p></div>
             <div class="photorow" id="w1-photo">
               <img id="w1-img" alt="Dein Foto" hidden>
               <label class="btn sec" for="photo-in" id="w1-addphoto"></label>
@@ -243,7 +246,7 @@
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
       <div class="grab"></div>
       <h3 id="in-t">So geht's</h3>
-      <p class="lead">1. Tipp auf das Plus und wähl einen Ort: Foto machen oder suchen.<br>2. Erzähl dem Begleiter, was dich dort stört oder was du dir wünschst. Tippen oder sprechen.<br>3. Die KI zeigt dir, wie der Ort aussehen könnte. Gefällt es dir nicht, lass nochmal malen.<br>4. Veröffentliche die Idee und lade Nachbarn ein. Mit 25 Bewertungen wird sie zur beliebten Idee. Beliebte Ideen sammeln wir und möchten sie perspektivisch gemeinsam mit der Stadt anschauen.</p>
+      <p class="lead">1. Tipp auf das Plus und mach ein Foto von dem Ort, den du verändern möchtest. Mit Foto zeigt die KI deinen echten Ort.<br>2. Erzähl dem Begleiter, was dich dort stört oder was du dir wünschst. Tippen oder sprechen.<br>3. Die KI zeigt dir, wie der Ort aussehen könnte. Gefällt es dir nicht, lass nochmal malen.<br>4. Veröffentliche die Idee und lade Nachbarn ein. Mit 25 Bewertungen wird sie zur beliebten Idee. Beliebte Ideen sammeln wir und möchten sie perspektivisch gemeinsam mit der Stadt anschauen.</p>
       <div class="mission">
         <h4>Worum es geht</h4>
         <p>Die besten Ideen für eine Stadt haben oft die Menschen, die jeden Tag an einer Ecke vorbeigehen. Hier kannst du sie festhalten, sichtbar machen und Unterstützung aus der Nachbarschaft sammeln.</p>
@@ -253,7 +256,7 @@
       </div>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt, z. B. ein Schlagloch oder eine defekte Laterne? Das geht am schnellsten über den <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder der Stadt Bonn</a>.</p>
-      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 14r</span></p>
+      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 15a</span></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
     </div>
     <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
@@ -296,7 +299,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261214r"></script>
-<script src="app.js?v=20261214r"></script>
+<script src="config.js?v=20261215a"></script>
+<script src="app.js?v=20261215a"></script>
 </body>
 </html>

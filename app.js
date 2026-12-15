@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261214r',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261215a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -147,7 +147,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-tipcam':'foto_tipp_kamera','w1-tiplib':'foto_tipp_mediathek','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'hauptknopf_bild','w3-cam':'foto_im_bildschritt','w3-lib':'foto_mediathek_im_bildschritt',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -330,7 +330,8 @@ function render1(){const has=!!W.place;
   $('w1-name').textContent=W.place.name||`Ort in ${W.place.o}`;$('w1-area').textContent=`${W.place.o} · ${BZN[W.place.b]}`;
   $('w1-img').hidden=!W.photo;if(W.photo)$('w1-img').src=W.photo;
   $('w1-addphoto').innerHTML=(W.photo?'Anderes Foto':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Foto vom Ort machen (empfohlen)');
-  $('w1-photo').classList.toggle('has',!!W.photo);
+  $('w1-photo').classList.toggle('has',!!W.photo);$('w1-photo').hidden=!W.photo;$('w1-tip').hidden=!!W.photo;
+  $('w1-next').textContent=W.photo?'Weiter':'Ohne Foto weiter';$('w1-next').classList.toggle('nophoto',!W.photo);
   placeMap()}
 function placeMap(){if(!window.maplibregl)return;const c=[W.place.lng,W.place.lat];
   if(!PMAP){PMAP=new maplibregl.Map({container:'pmap',style:STYLE,center:c,zoom:16.5,minZoom:11,maxZoom:19,maxBounds:[[6.9,50.56],[7.34,50.86]],attributionControl:{compact:true}});
@@ -371,7 +372,7 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),200)}
 $('photo-in').addEventListener('change',e=>onPhoto(e,false));
 $('photo-lib').addEventListener('change',e=>onPhoto(e,true));
-$('w1-next').addEventListener('click',()=>{if(W.place)return goStep(2);
+$('w1-next').addEventListener('click',()=>{if(W.place){if(!W.photo)track('ohne_foto_weiter');return goStep(2)}
   track('weiter_ohne_ort',{mit_foto:!!W.photo});
   W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …), nimm deinen Standort oder zeig ihn auf der Karte.'
     :'Wähl zuerst einen Ort: Mach ein Foto, nimm deinen Standort, such den Ort oder zeig ihn auf der Karte.';
@@ -442,7 +443,7 @@ function render3(){
   const v=W.vision,cmp=!!(v&&W.before);
   $('v-img').hidden=!v;if(v&&$('v-img').getAttribute('src')!==v)$('v-img').src=v;
   $('vclip').hidden=!cmp;if(cmp&&$('v-before').getAttribute('src')!==W.before)$('v-before').src=W.before;
-  $('vcmp').hidden=!cmp;$('v-lbl').hidden=!v;
+  $('vcmp').hidden=!cmp;$('v-lbl').hidden=!v;$('v-lbl').textContent=W.photo?'KI-Vision':'Freie Skizze, nicht der echte Ort';$('v-lbl').classList.toggle('skizze',!W.photo);
   $('vempty').hidden=!!(v||W.gen);$('vempty').textContent=W.photo?'Hier erscheint gleich dein Ort als KI-Vision.':'Hier erscheint gleich dein Bild.';
   if(!v&&W.photo&&!W.gen){$('vempty').style.backgroundImage=`url("${W.photo}")`;$('vempty').classList.add('ph')}else{$('vempty').style.backgroundImage='';$('vempty').classList.remove('ph')}
   $('aiwait').hidden=!W.gen;
@@ -655,7 +656,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   $('detail').innerHTML=`<div class="dt"><div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div>
   ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
-  ${i.vision_url?`<p class="credit">Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
+  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
@@ -757,7 +758,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261214r';
+const APPV='20261215a';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

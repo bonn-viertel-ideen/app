@@ -487,3 +487,7 @@ header.top #sharebtn{margin-right:0}
 .stepper li b{display:none!important}
 .stepper li.done{color:#fff}.stepper li.done::before{background:#fff}
 .stepper li.on{color:var(--neon)}.stepper li.on::before{background:var(--neon)}
+
+.phototip{margin:12px 0 0;border-left-color:var(--neon);font-size:14.5px}
+.wbar .btn.nophoto{background:var(--card);color:var(--pri);border:2px solid var(--line)}
+.vlbl.skizze{background:#fff3c4;color:#5c4400}
