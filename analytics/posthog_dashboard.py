@@ -28,10 +28,10 @@ def trends(series, display="ActionsLineGraph", breakdown=None, interval="day"):
     return {"kind": "InsightVizNode", "source": src}
 
 INSIGHTS = [
-  ("1 · Wo bricht der Ideen-Ablauf ab?", "Von 'Idee gestartet' bis 'veröffentlicht' innerhalb einer Stunde.",
+  ("1 · Wo bricht der Ideen-Ablauf ab?", "Von 'Idee gestartet' bis 'veröffentlicht' innerhalb einer Stunde. Ohne Bild-Schritt, weil 'nur beschreiben' ihn überspringt (siehe 10 und 11).",
    {"kind": "InsightVizNode", "source": {"kind": "FunnelsQuery", "dateRange": last30,
      "series": [ev("idee_gestartet"), ev("ort_gewaehlt"), ev("schritt_erreicht", properties=prop("schritt", ["2"]), custom_name="Wunsch (Schritt 2)"),
-                ev("bild_erzeugt"), ev("schritt_erreicht", properties=prop("schritt", ["4"]), custom_name="Teilen (Schritt 4)"), ev("idee_veroeffentlicht")],
+                ev("schritt_erreicht", properties=prop("schritt", ["4"]), custom_name="Teilen (Schritt 4)"), ev("idee_veroeffentlicht")],
      "funnelsFilter": {"funnelWindowInterval": 1, "funnelWindowIntervalUnit": "hour", "funnelVizType": "steps"}}}),
   ("2 · Besuche pro Tag", "Wie oft die App geöffnet wurde.", trends([ev("app_geoeffnet", math="total")])),
   ("3 · Welche Bereiche angesehen werden", "Karte, Ideen, Feedback, Schritte der neuen Idee …",
@@ -48,6 +48,22 @@ INSIGHTS = [
    trends([ev(e, math="total") for e in ["idee_veroeffentlicht", "idee_bewertet", "kommentar_geschrieben", "idee_geteilt", "app_empfohlen", "feedback_gegeben"]], interval="week")),
   ("9 · Woher die Besuche kommen", "Einstieg: Start, geteilte Idee …",
    trends([ev("app_geoeffnet", math="total")], "ActionsPie", "einstieg")),
+  ("10 · Mit Foto, Skizze oder nur Text?", "Veröffentlichte Ideen nach Art. Ziel: möglichst viele mit echtem Foto.",
+   trends([ev("idee_veroeffentlicht", math="total")], "ActionsPie", "art")),
+  ("11 · Wege ohne Foto", "Wie oft gefragt wird, was gewählt wird und wie oft ein Foto nachgereicht wird.",
+   trends([ev("ohne_foto_gefragt", math="total", custom_name="Kein-Foto-Fenster gezeigt"),
+           ev("ohne_foto_weiter", math="total", properties=prop("art", ["nur_text"]), custom_name="Nur beschreiben"),
+           ev("ohne_foto_weiter", math="total", properties=prop("art", ["skizze"]), custom_name="KI-Skizze ohne Foto"),
+           ev("foto_hinzugefuegt", math="total", custom_name="Foto hinzugefügt"),
+           ev("foto_nachgereicht", math="total", custom_name="Foto nachgereicht")], "ActionsBarValue")),
+  ("12 · Bilder: neu gemalt oder angepasst", "Erzeugte Bilder nach Modus (Foto, ohne Foto, Anpassung).",
+   trends([ev("bild_erzeugt", math="total")], "ActionsBarValue", "modus")),
+  ("13 · Bürgerantrag: wie weit kommen Leute?", "Kasten geöffnet, Text kopiert, Formular geöffnet, eingereicht.",
+   {"kind": "InsightVizNode", "source": {"kind": "FunnelsQuery", "dateRange": last30,
+     "series": [ev("antrag_geoeffnet"), ev("antrag_text_kopiert"), ev("antrag_formular_geoeffnet"), ev("antrag_eingereicht")],
+     "funnelsFilter": {"funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day", "funnelVizType": "steps"}}}),
+  ("14 · Standort-Probleme nach Browser", "Wo die Standortfreigabe scheitert.",
+   trends([ev("standort_fehler", math="total")], "ActionsBarValue", "browser")),
 ]
 
 existing = [d for d in api("GET", P + "/dashboards/?limit=200").get("results", []) if d.get("name") == NAME and not d.get("deleted")]

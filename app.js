@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261215c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261215d',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -507,7 +507,7 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
     lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
   try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;
-    track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,kategorie:idea.category,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
+    track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,art:idea.photo_url?'foto':(idea.vision_url?'skizze':'nur_text'),kategorie:idea.category,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
     $('okprev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="">`:'';$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
@@ -570,7 +570,7 @@ async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.v
   lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
   try{const img=await loadPhoto(f);notice('Die KI malt jetzt deine Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
     const r=await api.vision({image:img,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
-    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;track('foto_nachgereicht');
+    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;track('foto_nachgereicht',{tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
     $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast('Foto ist drin, die Idee zeigt jetzt deinen echten Ort');loadIdeas()}
   catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{lateBusy=false}}
@@ -784,7 +784,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261215c';
+const APPV='20261215d';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
