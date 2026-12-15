@@ -322,7 +322,7 @@ $('stepper').addEventListener('click',e=>{const li=e.target.closest('li.done');i
 /* Schritt 1: Ort */
 let PMAP=null,pMarker=null;
 function render1(){const has=!!W.place;
-  $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').classList.toggle('wait',!has);
+  $('w1-pick').hidden=has;$('w1-place').hidden=!has;$('w1-next').classList.toggle('wait',!has);if(!has){$('w1-next').textContent='Weiter';$('w1-next').classList.remove('nophoto')}
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
   $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
   $('w1-photoopt').hidden=!!(W.photo&&!has);
