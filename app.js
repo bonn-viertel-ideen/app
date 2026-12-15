@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261215a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261215b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -147,7 +147,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-tipcam':'foto_tipp_kamera','w1-tiplib':'foto_tipp_mediathek','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-tipcam':'foto_tipp_kamera','nf-cam':'ohne_foto_doch_foto','nf-go':'ohne_foto_bestaetigt','w1-tiplib':'foto_tipp_mediathek','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'hauptknopf_bild','w3-cam':'foto_im_bildschritt','w3-lib':'foto_mediathek_im_bildschritt',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -181,7 +181,7 @@ $('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeo
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit','fbsheet','antrag'];
+const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -326,12 +326,14 @@ function render1(){const has=!!W.place;
   $('w1-msg').hidden=!W.msg1;$('w1-msg').textContent=W.msg1;
   $('w1-ph').hidden=!(W.photo&&!has);if(W.photo&&!has)$('w1-phimg').src=W.photo;
   $('w1-photoopt').hidden=!!(W.photo&&!has);
+  if(!has){const pend=!!W.photo;if(pend)$('w1-nofoto').open=true;
+    $('w1-nofoto-s').textContent=pend?'Wo hast du das Foto gemacht?':'Kein Foto zur Hand?';$('w1-nofoto-why').hidden=pend}
   if(!has)return;
   $('w1-name').textContent=W.place.name||`Ort in ${W.place.o}`;$('w1-area').textContent=`${W.place.o} · ${BZN[W.place.b]}`;
   $('w1-img').hidden=!W.photo;if(W.photo)$('w1-img').src=W.photo;
   $('w1-addphoto').innerHTML=(W.photo?'Anderes Foto':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-3h4l2 3"/></svg>Foto vom Ort machen (empfohlen)');
   $('w1-photo').classList.toggle('has',!!W.photo);$('w1-photo').hidden=!W.photo;$('w1-tip').hidden=!!W.photo;
-  $('w1-next').textContent=W.photo?'Weiter':'Ohne Foto weiter';$('w1-next').classList.toggle('nophoto',!W.photo);
+  $('w1-next').textContent=W.photo?'Weiter':'Trotzdem ohne Foto weiter';$('w1-next').classList.toggle('nophoto',!W.photo);
   placeMap()}
 function placeMap(){if(!window.maplibregl)return;const c=[W.place.lng,W.place.lat];
   if(!PMAP){PMAP=new maplibregl.Map({container:'pmap',style:STYLE,center:c,zoom:16.5,minZoom:11,maxZoom:19,maxBounds:[[6.9,50.56],[7.34,50.86]],attributionControl:{compact:true}});
@@ -372,11 +374,14 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   W.msg1='';render1();setTimeout(()=>$('w1-q').focus(),200)}
 $('photo-in').addEventListener('change',e=>onPhoto(e,false));
 $('photo-lib').addEventListener('change',e=>onPhoto(e,true));
-$('w1-next').addEventListener('click',()=>{if(W.place){if(!W.photo)track('ohne_foto_weiter');return goStep(2)}
+$('w1-next').addEventListener('click',()=>{if(W.place){if(!W.photo){track('ohne_foto_gefragt');return openSheet('nofoto')}return goStep(2)}
   track('weiter_ohne_ort',{mit_foto:!!W.photo});
-  W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …), nimm deinen Standort oder zeig ihn auf der Karte.'
-    :'Wähl zuerst einen Ort: Mach ein Foto, nimm deinen Standort, such den Ort oder zeig ihn auf der Karte.';
+  W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …) oder zeig ihn auf der Karte.'
+    :'Mach am besten zuerst ein Foto vom Ort. Kein Foto zur Hand? Dann such den Ort unten oder zeig ihn auf der Karte.';$('w1-nofoto').open=true;
   render1();$('w1-msg').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('w1-q').focus({preventScroll:true}),350)});
+$('nf-go').addEventListener('click',()=>{closeSheets();track('ohne_foto_weiter');goStep(2)});
+$('nf-cam').addEventListener('click',()=>closeSheets());
+$('w1-nofoto').addEventListener('toggle',()=>{if($('w1-nofoto').open&&W&&!W.photo)track('ohne_foto_aufgeklappt')});
 $('w1-map').addEventListener('click',async()=>{const c=MAP&&MAPOK?MAP.getCenter():{lat:50.7353,lng:7.1022};
   await setPlace(c.lat,c.lng,'');if(W&&W.place){W.msg1='Zieh den Pin an die Stelle, an der deine Idee entstehen soll.';render1()}});
 // GPS aus den Foto-Daten (JPEG/EXIF), falls das Handy sie mitschickt
@@ -592,6 +597,7 @@ function openAntrag(i){const l=loc(i);track('antrag_geoeffnet',{eingereicht:!!i.
       <li><b>Wann:</b> Geht er mindestens 21 Tage vor einer Sitzung ein, kommt er in die nächste, sonst meist rund einen Monat später.</li>
       <li><b>Du darfst ihn in der Sitzung kurz vorstellen</b>, musst aber nicht.</li>
     </ol>
+    ${i.photo_url?'':'<p class="warn"><b>Hinweis:</b> Deine Idee hat kein echtes Foto, das Bild ist nur eine Skizze. Für einen Antrag ist ein Foto vom Ort viel überzeugender. Leg es als Anhang dazu, wenn du kannst.</p>'}
     <p class="warn"><b>Ehrlich gesagt:</b> Beraten heißt nicht umgesetzt. Die Politik kann zustimmen, ablehnen oder den Antrag weitergeben. Er wird ohne deinen Namen im Ratsinformationssystem der Stadt veröffentlicht.${(i.ratings||0)<5?' <br><b>Tipp:</b> Teil deine Idee vorher mit Nachbarn. Mit mehr Unterstützung hat sie mehr Gewicht.':''}</p>
     <h4>1. Text übernehmen</h4>
     <textarea id="an-text" aria-label="Text für den Bürgerantrag">${esc(antragText(i))}</textarea>
@@ -758,7 +764,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261215a';
+const APPV='20261215b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

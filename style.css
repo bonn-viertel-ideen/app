@@ -491,3 +491,10 @@ header.top #sharebtn{margin-right:0}
 .phototip{margin:12px 0 0;border-left-color:var(--neon);font-size:14.5px}
 .wbar .btn.nophoto{background:var(--card);color:var(--pri);border:2px solid var(--line)}
 .vlbl.skizze{background:#fff3c4;color:#5c4400}
+
+details.nofoto{margin:16px 0 0}
+details.nofoto summary{cursor:pointer;font-weight:700;color:var(--pri);text-align:center;padding:8px 0;list-style:none}
+details.nofoto summary::-webkit-details-marker{display:none}
+details.nofoto[open] summary{text-align:left}
+details.nofoto .note{margin:0 0 10px}
+#nf-cam{cursor:pointer;text-align:center}
