@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261215b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261215c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -63,6 +63,7 @@ const api={
   async comment(id,name,body){
     if(LIVE)return rest('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({idea_id:id,name:name||null,body,device:me.device})});
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
+  async setImages(id,photo,vision){return rest('rpc/set_idea_images',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
   async markAntrag(id,done){return rest('rpc/mark_antrag',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_done:done})})},
   async setAntragResult(id,text){return rest('rpc/set_antrag_result',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_result:text})})},
   async rate(id,stars){if(LIVE)return rest('rpc/rate_idea',{method:'POST',body:JSON.stringify({p_idea:id,p_device:me.device,p_stars:stars})})},
@@ -147,7 +148,7 @@ document.addEventListener('visibilitychange',()=>{if(!AREA)return;
 /* Ausgewählte Klicks: nur benannte Bedienelemente, keine Texte */
 const CLICKS={cta:'idee_starten_karte',sharebtn:'app_empfehlen_kopf',infobtn:'so_gehts',back:'zurueck',closebtn:'idee_schliessen',
   'spot-go':'hier_idee_starten','spot-x':'ort_auswahl_weg','pc-go':'pin_idee_ansehen','pc-x':'pin_karte_zu',
-  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-tipcam':'foto_tipp_kamera','nf-cam':'ohne_foto_doch_foto','nf-go':'ohne_foto_bestaetigt','w1-tiplib':'foto_tipp_mediathek','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
+  'w1-loc':'mein_standort','w1-map':'auf_karte_zeigen','w1-cam':'foto_machen','w1-tipcam':'foto_tipp_kamera','nf-cam':'ohne_foto_doch_foto','nf-go':'ohne_foto_skizze','nf-text':'ohne_foto_nur_text','d-latecam':'foto_nachreichen_kamera','d-latelib':'foto_nachreichen_mediathek','w1-tiplib':'foto_tipp_mediathek','w1-libopt':'foto_mediathek','w1-addlib':'foto_mediathek_nachtraeglich','w1-change':'ort_aendern','w1-addphoto':'foto_nachtraeglich','w1-next':'weiter_1',
   'say-mic':'mikrofon_begleiter','say-go':'senden_begleiter','w2-skip':'begleiter_ueberspringen',
   'w3-again':'bild_neu_malen','w3-fbgo':'bild_anpassen','w3-fbmic':'mikrofon_bild_anpassen','w3-mic':'mikrofon_neu_malen','w3-next':'hauptknopf_bild','w3-cam':'foto_im_bildschritt','w3-lib':'foto_mediathek_im_bildschritt',
   'w-mic':'mikrofon_begruendung','w-send':'veroeffentlichen','ok-share':'teilen_nach_veroeffentlichen','ok-open':'idee_oeffnen_nach_veroeffentlichen',
@@ -310,7 +311,8 @@ const userText=()=>W.chat.filter(m=>m.role==='user').map(m=>m.content).join(' ')
 function goStep(k){if(!W)return;
   if(k>=2&&!W.place)k=1;
   if(k>=3&&!(W.wish||W.sent))k=2;
-  if(k>=4&&!W.vision)k=3;
+  if(k===3&&W.mode==='text')k=W.step===4?2:4;
+  if(k>=4&&!W.vision&&W.mode!=='text')k=3;
   W.step=k;if(k>(W.maxStep||1)){W.maxStep=k;track('schritt_erreicht',{schritt:k,mit_foto:!!W.photo,sekunden:Math.round((Date.now()-W.t0)/1000)})}
   document.querySelectorAll('#s-neu .step').forEach(e=>e.classList.toggle('on',e.id==='w'+k));
   document.querySelectorAll('#stepper li').forEach(li=>{const n=+li.dataset.st;li.classList.toggle('on',n===k);li.classList.toggle('done',n<k)});
@@ -364,6 +366,7 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   const gps=await exifGps(f).catch(()=>null);
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
   track('foto_hinzugefuegt',{quelle:lib?'mediathek':'kamera'});
+  if(W.mode)W.mode=undefined;
   W.vision=null;W.before=null;
   if(W.place&&W.step===3){render3();paint();return}
   if(W.place){render1();toast('Foto ist drin');return}
@@ -379,7 +382,8 @@ $('w1-next').addEventListener('click',()=>{if(W.place){if(!W.photo){track('ohne_
   W.msg1=W.photo?'Fast geschafft: Wo hast du das Foto gemacht? Such den Ort (Straße, Laden, Platz …) oder zeig ihn auf der Karte.'
     :'Mach am besten zuerst ein Foto vom Ort. Kein Foto zur Hand? Dann such den Ort unten oder zeig ihn auf der Karte.';$('w1-nofoto').open=true;
   render1();$('w1-msg').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('w1-q').focus({preventScroll:true}),350)});
-$('nf-go').addEventListener('click',()=>{closeSheets();track('ohne_foto_weiter');goStep(2)});
+$('nf-go').addEventListener('click',()=>{closeSheets();W.mode='sketch';track('ohne_foto_weiter',{art:'skizze'});goStep(2)});
+$('nf-text').addEventListener('click',()=>{closeSheets();W.mode='text';track('ohne_foto_weiter',{art:'nur_text'});goStep(2)});
 $('nf-cam').addEventListener('click',()=>closeSheets());
 $('w1-nofoto').addEventListener('toggle',()=>{if($('w1-nofoto').open&&W&&!W.photo)track('ohne_foto_aufgeklappt')});
 $('w1-map').addEventListener('click',async()=>{const c=MAP&&MAPOK?MAP.getCenter():{lat:50.7353,lng:7.1022};
@@ -411,7 +415,8 @@ function render2(){
 function drawChat(){const last=W.chat.map(m=>!!m.idea).lastIndexOf(true);
   $('log').innerHTML=W.chat.map((m,k)=>{
     let h=`<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.content)}</div>`;
-    if(m.idea&&k===last)h+=`<div class="prop"><small>Dein Wunsch fürs Bild</small><p>${esc(m.idea.wish)}</p><button class="btn main" data-paint="1">Bild malen lassen</button><small>Etwas ändern? Schreib oder sprich einfach weiter.</small></div>`;
+    if(m.idea&&k===last)h+=W.mode==='text'?`<div class="prop"><small>Deine Idee</small><p>${esc(m.idea.wish)}</p><button class="btn main" data-paint="1">Weiter zum Veröffentlichen</button><small>Etwas ändern? Schreib oder sprich einfach weiter.</small></div>`
+      :`<div class="prop"><small>Dein Wunsch fürs Bild</small><p>${esc(m.idea.wish)}</p><button class="btn main" data-paint="1">Bild malen lassen</button><small>Etwas ändern? Schreib oder sprich einfach weiter.</small></div>`;
     return h}).join('')+(W.busy?'<div class="msg bot typing"><i></i><i></i><i></i></div>':'');
   $('cchips').innerHTML=W.busy?'':W.chips.map(c=>`<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   $('w2-skip').hidden=!(W.sent&&!W.idea&&!W.busy);
@@ -420,7 +425,7 @@ function drawChat(){const last=W.chat.map(m=>!!m.idea).lastIndexOf(true);
 async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)return;
   W.chat.push({role:'user',content:text.slice(0,600)});W.sent++;W.busy=true;W.chips=[];drawChat();
   try{const msgs=W.chat.map(m=>({role:m.role,content:m.content}));
-    const k=msgs.findIndex(m=>m.role==='user');msgs[k]={role:'user',content:`(Ort: ${placeText()}. ${W.photo?'Foto vorhanden':'Kein Foto'}.) `+msgs[k].content};
+    const k=msgs.findIndex(m=>m.role==='user');msgs[k]={role:'user',content:`(Ort: ${placeText()}. ${W.photo?'Foto vorhanden':W.mode==='text'?'Kein Foto. Die Person möchte die Idee nur beschreiben, ohne Bild; erwähne kein Malen':'Kein Foto'}.) `+msgs[k].content};
     const r=await api.chat(msgs);if(!W)return;
     let idea=null;
     if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:''}}
@@ -484,7 +489,8 @@ $('w3-mic').addEventListener('click',()=>record($('w3-mic'),t=>{const a=$('w3-wi
 
 /* Schritt 4: Teilen */
 function render4(){
-  $('w4-prev').innerHTML=`<img src="${esc(W.vision)}" alt="Deine KI-Vision"><span class="kib">KI-Vision</span>`;
+  $('w4-prev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="Deine KI-Vision"><span class="kib">${W.photo?'KI-Vision':'Freie Skizze'}</span>`
+    :'<div class="w4none">Ohne Bild. Du kannst später bei deiner Idee ein Foto nachreichen, dann malt die KI deinen echten Ort.</div>';
   if(!$('w-title').value)$('w-title').value=W.title||'';
   if(!$('w-text').value)$('w-text').value=W.text||'';
   drawWho();$('w-err').textContent=''}
@@ -498,11 +504,11 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
   if(title.length<3){$('w-err').textContent='Gib deiner Idee noch einen Namen (mindestens 3 Zeichen).';$('w-title').focus();return}
   const needs=(W.needs||[]).slice(0,8);
   const idea={id:uid(),title,body:$('w-text').value.trim(),needs,who:[...W.who],category:W.category||catOf(needs,[]),
-    lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.before||null,vision_url:W.vision};
+    lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
   try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;
     track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,kategorie:idea.category,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
-    $('okprev').innerHTML=`<img src="${esc(W.vision)}" alt="">`;$('w-title').value='';$('w-text').value='';W=null;
+    $('okprev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="">`:'';$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
   finally{sending=false;$('w-send').textContent='Idee veröffentlichen'}});
@@ -557,6 +563,18 @@ async function share(i){if(!i)return;const url=`${location.origin}${location.pat
   // Nur Text (mit Link darin) teilen: WhatsApp & Co. lassen sonst den Text weg
   if(navigator.share){try{await navigator.share({text});after();return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('Text mit Link kopiert, ab in den Chat!');after()}catch(e){toast(url)}}
+
+/* ================= Foto nachreichen ================= */
+let lateBusy=false;
+async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.value='';const i=IDEAS.find(x=>x.id===openId);if(!f||!i||lateBusy)return;
+  lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
+  try{const img=await loadPhoto(f);notice('Die KI malt jetzt deine Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
+    const r=await api.vision({image:img,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
+    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;track('foto_nachgereicht');
+    $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast('Foto ist drin, die Idee zeigt jetzt deinen echten Ort');loadIdeas()}
+  catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
+  finally{lateBusy=false}}
+$('late-cam').addEventListener('change',latePhoto);$('late-lib').addEventListener('change',latePhoto);
 
 /* ================= Bürgerantrag (§ 24 GO NRW) ================= */
 const ANTRAG_FORM='https://formulare.bonn.de/metaform/Form-Solutions/sid/assistant/61e67f2ef5d43b481498169f';
@@ -657,6 +675,8 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
     ['Beratung in der Politik',i.antrag_result?esc(i.antrag_result):`Meist in der Bezirksvertretung ${esc(l.b)}, in einer öffentlichen Sitzung.`,!!i.antrag_result]];
   if(i.example)TL.splice(2,2);
   const tl=TL.map(x=>`<li class="${x[2]?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung vom Projektteam<small>${esc(i.answer)}</small></li>`:'');
+  const late=own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">${i.vision_url?'Echtes Foto nachreichen':'Foto fehlt noch'}</h3><p style="margin:0 0 4px">${i.vision_url?'Das Bild ist eine freie Skizze. Mit einem Foto vom Ort malt die KI deinen echten Ort, und andere erkennen die Stelle wieder.':'Mach ein Foto von dem Ort, wenn du das nächste Mal vorbeikommst. Dann malt die KI, wie deine Idee dort aussehen könnte.'}</p>
+    <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`:'';
   const abox=own&&!i.example?`<div class="box abox"><h3>Bei der Stadt einbringen</h3>${i.antrag_at
       ?`<p class="done">✓ Als Bürgerantrag eingereicht am ${dd(i.antrag_at)}</p><p class="note">${i.antrag_result?'Ergebnis eingetragen. Danke!':'Trag hier ein, was bei der Beratung herausgekommen ist.'}</p><button class="btn sec" id="d-antrag">${i.antrag_result?'Ergebnis ändern':'Ergebnis eintragen'}</button>`
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
@@ -672,7 +692,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
-  ${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
+  ${late}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
    <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="300" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
@@ -764,7 +784,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261215b';
+const APPV='20261215c';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

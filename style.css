@@ -498,3 +498,9 @@ details.nofoto summary::-webkit-details-marker{display:none}
 details.nofoto[open] summary{text-align:left}
 details.nofoto .note{margin:0 0 10px}
 #nf-cam{cursor:pointer;text-align:center}
+
+.nfopts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.nfopts .btn{width:100%;text-align:center;cursor:pointer}
+.w4none{display:flex;align-items:center;justify-content:center;text-align:center;min-height:120px;background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:16px;color:var(--mute);font-size:14px}
+.latebox .po-btn{background:var(--deep);color:#fff}
+.latebox .po-btn+.po-btn{background:var(--chip);color:var(--pri)}

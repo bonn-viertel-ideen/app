@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215b">
+<link rel="stylesheet" href="style.css?v=20261215c">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -146,6 +146,8 @@
           </div>
           <input type="file" id="photo-in" accept="image/*" capture="environment" hidden>
           <input type="file" id="photo-lib" accept="image/*" hidden>
+          <input type="file" id="late-cam" accept="image/*" capture="environment" hidden>
+          <input type="file" id="late-lib" accept="image/*" hidden>
           <div class="wbar"><button class="btn main" id="w1-next">Weiter</button></div>
         </div>
 
@@ -258,7 +260,7 @@
       </div>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt, z. B. ein Schlagloch oder eine defekte Laterne? Das geht am schnellsten über den <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder der Stadt Bonn</a>.</p>
-      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 15b</span></p>
+      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 15c</span></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
     </div>
     <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
@@ -293,8 +295,13 @@
       <div class="grab"></div>
       <h3 id="nf-t">Ohne Foto weiter?</h3>
       <p class="lead">Ohne Foto erfindet die KI die Umgebung. Dein Bild ist dann nur eine Skizze deiner Idee und sieht nicht aus wie der echte Ort.</p>
-      <p class="note">Andere erkennen die Stelle so oft nicht wieder, und für einen Bürgerantrag ist ein echtes Foto viel überzeugender. Du kannst die Stelle auch später fotografieren und dann starten.</p>
-      <div class="row"><label class="btn main" for="photo-in" id="nf-cam">Doch ein Foto machen</label><button class="btn sec" id="nf-go">Ohne Foto weiter</button></div>
+      <p class="note">Andere erkennen die Stelle so oft nicht wieder, und für einen Bürgerantrag ist ein echtes Foto viel überzeugender.</p>
+      <div class="nfopts">
+        <label class="btn main" for="photo-in" id="nf-cam">Doch ein Foto machen</label>
+        <button class="btn sec" id="nf-text">Nur beschreiben, Foto später nachreichen</button>
+        <button class="link maplink" id="nf-go">KI-Skizze ohne Foto malen lassen</button>
+        <p class="note" style="text-align:center;margin:2px 0 0">Die KI kennt den Ort dann nicht. Echte Straßenbilder wie Google Street View dürfen wir dafür nicht verwenden. Die Skizze zeigt deine Idee, nicht den echten Ort.</p>
+      </div>
     </div>
     <div class="sheet" id="quit" role="dialog" aria-labelledby="qu-t">
       <div class="grab"></div>
@@ -308,7 +315,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261215b"></script>
-<script src="app.js?v=20261215b"></script>
+<script src="config.js?v=20261215c"></script>
+<script src="app.js?v=20261215c"></script>
 </body>
 </html>
