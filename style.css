@@ -531,3 +531,15 @@ details.nofoto .note{margin:0 0 10px}
 .trow:last-child{border-bottom:0}
 .trow b{display:block}
 .atl-cta .btn{width:100%}
+
+/* Teilen */
+.sh-fmt{margin:2px 0 10px}
+.sh-prev{display:flex;justify-content:center;min-height:120px;align-items:center;margin:0 0 12px}
+.sh-prev img{max-width:100%;max-height:42vh;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#sh-img{width:100%}
+.sh-n{text-align:center;margin:6px 0 12px}
+.sh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;margin-bottom:6px}
+.sh-b{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ink);padding:4px 0}
+.sh-i{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff;background:var(--pri)}
+.sh-whatsapp{background:#25d366}.sh-instagram{background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4)}.sh-nebenan{background:#3cb371}
+.sh-facebook{background:#1877f2}.sh-linkedin{background:#0a66c2}.sh-telegram{background:#2aabee}.sh-email{background:#55696e}.sh-link{background:var(--chip);color:var(--ink)}

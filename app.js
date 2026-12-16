@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261216a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261216b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -184,7 +184,7 @@ $('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeo
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto'];
+const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto','teilen'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -569,14 +569,78 @@ function endRec(){const r=REC;if(r){r.btn.classList.remove('rec');clearInterval(
 $('rec-ok').addEventListener('click',()=>stopRec(false));
 $('rec-x').addEventListener('click',()=>stopRec(true));
 
-/* Teilen: am Handy öffnet sich das Teilen-Menü (WhatsApp, Signal, …), sonst wird der Link kopiert */
-async function share(i){if(!i)return;const url=`${location.origin}${location.pathname}#idee-${i.id}`;const l=loc(i);const own=me.mine.includes(i.id);
-  const text=own?`Hey, schau mal! Ich habe mir überlegt, wie ${l.n?l.n+' in '+l.o:'eine Ecke in '+l.o} schöner werden könnte: „${i.title}“. Die KI hat gemalt, wie das aussehen würde. Wie findest du die Idee? Gib ihr gern ein paar Sterne:\n${url}`
-    :`Hey, schau mal, eine Idee für ${l.o}: „${i.title}“. Wie findest du sie? Gib ihr gern ein paar Sterne:\n${url}`;
-  const after=()=>{track('idee_geteilt',{eigene:own});if(cur==='ok')openIdea(i.id)};
-  // Nur Text (mit Link darin) teilen: WhatsApp & Co. lassen sonst den Text weg
-  if(navigator.share){try{await navigator.share({text});after();return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);toast('Text mit Link kopiert, ab in den Chat!');after()}catch(e){toast(url)}}
+/* Teilen: eigenes Teilen-Fenster mit Bild (für Instagram & Co.) und direkten Wegen (WhatsApp, Facebook, LinkedIn, nebenan.de …).
+   Jeder Weg wird gezählt, damit wir sehen, wo Leute am liebsten teilen. */
+let SH=null;
+function shareText(i){if(!i)return `Hey, kennst du schon „Bau dir dein Viertel“? Da kannst du Ideen für Ecken in Bonn sammeln: Foto machen, erzählen, was dich stört oder was du dir wünschst, und eine KI zeigt dir, wie es aussehen könnte. Schau mal rein und mach mit:`;
+  const l=loc(i),own=me.mine.includes(i.id);
+  return own?`Hey, schau mal! Ich habe mir überlegt, wie ${l.n?l.n+' in '+l.o:'eine Ecke in '+l.o} schöner werden könnte: „${i.title}“.${i.vision_url?' Die KI hat gemalt, wie das aussehen würde.':''} Wie findest du die Idee? Gib ihr gern ein paar Sterne:`
+    :`Hey, schau mal, eine Idee für ${l.o}: „${i.title}“. Wie findest du sie? Gib ihr gern ein paar Sterne:`}
+const shareUrl=i=>i?`https://baudirdeinviertel.de/#idee-${i.id}`:'https://baudirdeinviertel.de';
+function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>ok(im);im.onerror=no;im.src=src})}
+function wrapText(c,t,x,y,maxW,lh,maxL){const w=t.split(/\s+/);let line='',n=0;
+  for(let k=0;k<w.length;k++){const test=line?line+' '+w[k]:w[k];
+    if(c.measureText(test).width>maxW&&line){if(n===maxL-1){while(c.measureText(line+' …').width>maxW&&line.includes(' '))line=line.slice(0,line.lastIndexOf(' '));c.fillText(line+' …',x,y+n*lh);return n+1}
+      c.fillText(line,x,y+n*lh);n++;line=w[k]}else line=test}
+  if(line){c.fillText(line,x,y+n*lh);n++}return n}
+function cover(c,im,x,y,w,h){const r=Math.max(w/im.width,h/im.height),iw=im.width*r,ih=im.height*r;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);c.restore()}
+function pill(c,t,x,y,bg,fg,fs){c.font=`800 ${fs}px -apple-system,Helvetica,Arial,sans-serif`;const w=c.measureText(t).width+fs*1.2,h=fs*1.8;
+  c.fillStyle=bg;c.beginPath();c.roundRect(x,y,w,h,h/2);c.fill();c.fillStyle=fg;c.textBaseline='middle';c.fillText(t,x+fs*.6,y+h/2+1);c.textBaseline='alphabetic';return w}
+async function shareCard(i,fmt){const W0=1080,H0=fmt==='story'?1920:1350,cv=document.createElement('canvas');cv.width=W0;cv.height=H0;const c=cv.getContext('2d');
+  const F='-apple-system,Helvetica,Arial,sans-serif',deep='#0b3c46',neon='#c6f432';
+  c.fillStyle=deep;c.fillRect(0,0,W0,H0);
+  const ih=fmt==='story'?940:780,top=fmt==='story'?190:0;
+  if(fmt==='story'){pill(c,'Bau dir dein Viertel',60,80,neon,deep,40)}
+  let vis=null,ph=null;try{if(i&&i.vision_url)vis=await loadImg(i.vision_url)}catch(e){}try{if(i&&i.photo_url&&vis)ph=await loadImg(i.photo_url)}catch(e){}
+  if(!i){try{vis=await loadImg('og.jpg')}catch(e){}}
+  if(vis){cover(c,vis,0,top,W0,ih);
+    if(i&&ph){const pw=330,phh=250,px=40,py=top+40;c.fillStyle='#fff';c.fillRect(px-6,py-6,pw+12,phh+12);cover(c,ph,px,py,pw,phh);pill(c,'Heute',px+12,py+phh-58,'#ffffff',deep,26)}
+    if(i)pill(c,i.photo_url?'So könnte es aussehen · KI-Vision':'Freie KI-Skizze',40,top+ih-90,neon,deep,30)}
+  else{const g=c.createLinearGradient(0,top,W0,top+ih);g.addColorStop(0,'#0e6470');g.addColorStop(1,'#12262b');c.fillStyle=g;c.fillRect(0,top,W0,ih);
+    c.fillStyle='rgba(198,244,50,.9)';c.font=`900 260px ${F}`;c.fillText('“',60,top+300);c.fillStyle='#fff';c.font=`800 64px ${F}`;wrapText(c,i?(i.body||'Eine Idee aus der Nachbarschaft.'):'',90,top+380,W0-180,80,4)}
+  let y=top+ih+70;
+  if(i){const l=loc(i);pill(c,l.o,60,y-46,BZ[l.b]||'#2ec4b6','#1d1f24',30);y+=40;
+    c.fillStyle='#fff';c.font=`800 ${fmt==='story'?76:66}px ${F}`;y+=wrapText(c,i.title,60,y+44,W0-120,fmt==='story'?88:78,fmt==='story'?4:2)*(fmt==='story'?88:78)+20;
+    if(fmt==='story'&&i.body){c.fillStyle='#cfe3e3';c.font=`400 40px ${F}`;y+=wrapText(c,i.body,60,y+40,W0-120,54,3)*54+20}
+    c.fillStyle='#cfe3e3';c.font=`500 ${fmt==='story'?44:38}px ${F}`;if(y+40<H0-200)c.fillText('Wie findest du die Idee? Gib ihr Sterne:',60,y+40)}
+  else{c.fillStyle='#fff';c.font=`900 84px ${F}`;y+=wrapText(c,'Was fehlt in deinem Viertel?',60,y+60,W0-120,96,2)*96;
+    c.fillStyle='#cfe3e3';c.font=`500 40px ${F}`;wrapText(c,'Foto machen, Idee erzählen, die KI zeigt, wie es aussehen könnte.',60,y+50,W0-120,54,2)}
+  c.fillStyle=neon;c.fillRect(60,H0-170,W0-120,8);
+  c.fillStyle='#fff';c.font=`900 50px ${F}`;c.fillText('Bau dir dein Viertel',60,H0-90);
+  c.fillStyle=neon;c.font=`700 40px ${F}`;const u='baudirdeinviertel.de';c.fillText(u,W0-60-c.measureText(u).width,H0-90);
+  if(i&&i.photo_credit){c.fillStyle='rgba(255,255,255,.6)';c.font=`400 22px ${F}`;c.fillText(`Foto: ${i.photo_credit}, bearbeitet mit KI`,60,H0-40)}
+  return new Promise(ok=>cv.toBlob(b=>ok(b),'image/jpeg',.88))}
+const SHI={whatsapp:'W',instagram:'◎',nebenan:'n',facebook:'f',linkedin:'in',telegram:'➤',email:'@',link:'🔗'};
+const CH=[['whatsapp','WhatsApp'],['instagram','Instagram'],['nebenan','nebenan.de'],['facebook','Facebook'],['linkedin','LinkedIn'],['telegram','Telegram'],['email','E-Mail'],['link','Link kopieren']];
+async function openShare(i){SH={i,fmt:'post',blob:null};$('sh-t').textContent=i?'Idee teilen':'App weiterempfehlen';
+  $('sh-grid').innerHTML=CH.map(([k,n])=>`<button class="sh-b" data-ch="${k}"><span class="sh-i sh-${k}" aria-hidden="true">${SHI[k]}</span>${n}</button>`).join('');
+  document.querySelectorAll('#sh-fmt [data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f==='post'));
+  openSheet('teilen');track('teilen_geoeffnet',{was:i?'idee':'app',eigene:!!(i&&me.mine.includes(i.id))});renderShare()}
+async function renderShare(){const s=SH;$('sh-prev').innerHTML='<p class="note">Bild wird erstellt …</p>';
+  try{const b=await shareCard(s.i,s.fmt);if(SH!==s)return;s.blob=b;const u=URL.createObjectURL(b);$('sh-prev').innerHTML=`<img src="${u}" alt="Vorschau des Bildes zum Teilen" class="${s.fmt}">`}
+  catch(e){$('sh-prev').innerHTML='<p class="note">Das Bild konnte nicht erstellt werden. Teilen per Link geht trotzdem.</p>'}}
+$('sh-fmt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||!SH||SH.fmt===b.dataset.f)return;SH.fmt=b.dataset.f;
+  document.querySelectorAll('#sh-fmt [data-f]').forEach(x=>x.classList.toggle('on',x===b));renderShare()});
+function shared(kanal){if(!SH)return;const i=SH.i;track(i?'idee_geteilt':'app_empfohlen',{kanal,format:SH.fmt,eigene:!!(i&&me.mine.includes(i.id))});if(i&&cur==='ok')setTimeout(()=>openIdea(i.id),600)}
+async function shareImage(kanal){const s=SH;if(!s||!s.blob){toast('Bild wird noch erstellt …');return}
+  const f=new File([s.blob],s.i?'idee-bau-dir-dein-viertel.jpg':'bau-dir-dein-viertel.jpg',{type:'image/jpeg'});
+  const text=shareText(s.i)+'\n'+shareUrl(s.i);
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text});shared(kanal);return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(s.blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+  try{await navigator.clipboard.writeText(text)}catch(e){}
+  toast('Bild gespeichert und Text kopiert. Jetzt in der App hochladen und Text einfügen.',4200);shared(kanal)}
+$('sh-img').addEventListener('click',()=>shareImage('bild'));
+$('sh-grid').addEventListener('click',async e=>{const b=e.target.closest('[data-ch]');if(!b||!SH)return;const k=b.dataset.ch,i=SH.i,url=shareUrl(i),txt=shareText(i),both=txt+'\n'+url,E=encodeURIComponent;
+  const open=u=>window.open(u,'_blank','noopener');
+  if(k==='instagram'){if(SH.fmt!=='story'){SH.fmt='story';document.querySelectorAll('#sh-fmt [data-f]').forEach(x=>x.classList.toggle('on',x.dataset.f==='story'));await renderShare()}return shareImage('instagram')}
+  if(k==='whatsapp'){open('https://wa.me/?text='+E(both));return shared(k)}
+  if(k==='facebook'){open('https://www.facebook.com/sharer/sharer.php?u='+E(url));return shared(k)}
+  if(k==='linkedin'){open('https://www.linkedin.com/sharing/share-offsite/?url='+E(url));return shared(k)}
+  if(k==='telegram'){open('https://t.me/share/url?url='+E(url)+'&text='+E(txt));return shared(k)}
+  if(k==='email'){location.href='mailto:?subject='+E(i?'Idee für '+loc(i).o+': '+i.title:'Bau dir dein Viertel')+'&body='+E(both);return shared(k)}
+  if(k==='nebenan'){try{await navigator.clipboard.writeText(both)}catch(e){}toast('Text kopiert. Bei nebenan.de einen Beitrag anlegen und einfügen, gern mit dem Bild.',4500);open('https://nebenan.de/');return shared(k)}
+  if(k==='link'){try{await navigator.clipboard.writeText(both);toast('Text mit Link kopiert')}catch(e){toast(url)}return shared(k)}});
+function share(i){if(!i)return;openShare(i)}
 
 /* ================= Foto nachreichen ================= */
 let lateBusy=false;
@@ -793,10 +857,7 @@ $('rep-go').addEventListener('click',async()=>{if(!repTarget)return;if(!repReaso
 
 
 /* ================= App weiterempfehlen ================= */
-async function shareApp(){const url='https://baudirdeinviertel.de';
-  const text=`Hey, kennst du schon „Bau dir dein Viertel“? Da kannst du Ideen für Ecken in Bonn sammeln: Foto machen, erzählen, was dich stört oder was du dir wünschst, und eine KI zeigt dir, wie es aussehen könnte. Schau mal rein und mach mit:\n${url}`;
-  if(navigator.share){try{await navigator.share({text});track('app_empfohlen');return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text);track('app_empfohlen');toast('Einladung kopiert, ab in den Chat!')}catch(e){toast(url)}}
+function shareApp(){openShare(null)}
 
 /* ================= Feedback ================= */
 const FK={idee:['💡','Idee'],problem:['🐞','Problem'],lob:['❤️','Lob'],sonstiges:['💬','Sonstiges']};
@@ -855,7 +916,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261216a';
+const APPV='20261216b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

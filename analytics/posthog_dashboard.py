@@ -68,6 +68,8 @@ INSIGHTS = [
    trends([ev("ideen_ansicht", math="total", properties=prop("ansicht", ["atlas"]), custom_name="Atlas geöffnet"),
            ev("idee_veroeffentlicht", math="total", properties=prop("mitmachbudget", ["true"]), custom_name="Veröffentlicht, Mitmachbudget-tauglich"),
            ev("mitmachbudget_text_kopiert", math="total", custom_name="Mitmachbudget-Text kopiert")], "ActionsBarValue")),
+  ("16 · Wo geteilt wird", "Geteilte Ideen und App-Empfehlungen nach Kanal (WhatsApp, Instagram, nebenan.de …).",
+   trends([ev("idee_geteilt", math="total"), ev("app_empfohlen", math="total")], "ActionsBarValue", "kanal")),
 ]
 
 existing = [d for d in api("GET", P + "/dashboards/?limit=200").get("results", []) if d.get("name") == NAME and not d.get("deleted")]
