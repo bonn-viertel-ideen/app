@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261215d">
+<link rel="stylesheet" href="style.css?v=20261216a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -201,6 +201,10 @@
           <button type="button" class="micsm wide" id="w-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Begründung einsprechen</button>
           <label class="f">Für wen wäre das gut? <span class="opt-l">(freiwillig, mehrere möglich)</span></label>
           <div class="chips" id="w-who"></div>
+          <label class="f">Was würde das ungefähr kosten? <span class="opt-l">(grob reicht)</span></label>
+          <div class="chips" id="w-kosten"></div>
+          <label class="chk"><input type="checkbox" id="w-folge"> Braucht dauerhafte Pflege oder Personal der Stadt</label>
+          <p class="mmbhint" id="w-mmb"></p>
           <p class="note">Bitte keine Namen von Personen. Deine Idee ist öffentlich sichtbar.</p>
           <p class="err" id="w-err"></p>
           <div class="wbar"><button class="btn main" id="w-send">Idee veröffentlichen</button></div>
@@ -216,9 +220,13 @@
       </section>
 
       <section class="scr" id="s-ideen">
-        <div class="duel"><h3>Ortsteil-Liga</h3><div id="duel"></div></div>
-        <div class="chips" id="sort"></div>
-        <div id="feed"><p class="note">Lade Ideen …</p></div>
+        <div class="seg" id="iseg" role="tablist"><button data-seg="liste" role="tab">Ideen</button><button data-seg="atlas" role="tab">Ideen-Atlas</button></div>
+        <div id="ilist">
+          <div class="duel"><h3>Ortsteil-Liga</h3><div id="duel"></div></div>
+          <div class="chips" id="sort"></div>
+          <div id="feed"><p class="note">Lade Ideen …</p></div>
+        </div>
+        <div id="atlas" hidden></div>
       </section>
 
       <section class="scr" id="s-idee"><div id="detail"></div></section>
@@ -315,7 +323,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261215d"></script>
-<script src="app.js?v=20261215d"></script>
+<script src="config.js?v=20261216a"></script>
+<script src="app.js?v=20261216a"></script>
 </body>
 </html>

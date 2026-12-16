@@ -38,6 +38,8 @@ Idee fertig machen:
 - wish: ein bis drei Sätze auf Deutsch, was auf dem Bild zu sehen sein soll, konkret und sichtbar (z. B. "Die graue Rückwand wird mit einem bunten Wandbild bemalt, davor stehen zwei Bänke und Pflanzkübel, der Boden ist sauber."). Höchstens 500 Zeichen.
 - summary: ein bis zwei Sätze in Ich-Form für die Veröffentlichung, warum die Person das möchte. Höchstens 300 Zeichen.
 - needs: ein bis drei Einträge aus der Liste. who: null bis zwei Einträge aus der Liste. category: genau einer aus der Liste.
+- kosten: deine grobe, eher vorsichtige Schätzung, was die Umsetzung einmalig kosten würde (Material, Einbau). "bis2000" (z. B. Pflanzkübel, ein Fest, eine Bank), "bis10000" (z. B. mehrere Bänke, ein Wandbild, ein kleines Spielgerät), "ueber10000" (z. B. Umbau einer Straße, neuer Platz, Gebäude), "unklar" wenn du es wirklich nicht einschätzen kannst. Frag dafür nicht extra nach.
+- folgekosten: true, wenn die Idee dauerhaft Geld oder Personal der Stadt braucht (z. B. regelmäßige Pflege, Betrieb, Personal, Wasser- oder Stromkosten), sonst false.
 - In "reply" sagst du dann kurz, dass du jetzt ein Bild davon malen lässt. chips sind dann leer.`;
 
 const SCHEMA = {
@@ -54,7 +56,7 @@ const SCHEMA = {
         {
           type: "object",
           additionalProperties: false,
-          required: ["title", "wish", "summary", "needs", "who", "category"],
+          required: ["title", "wish", "summary", "needs", "who", "category", "kosten", "folgekosten"],
           properties: {
             title: { type: "string" },
             wish: { type: "string" },
@@ -62,6 +64,8 @@ const SCHEMA = {
             needs: { type: "array", items: { type: "string", enum: NEEDS } },
             who: { type: "array", items: { type: "string", enum: WHO } },
             category: { type: "string", enum: CATS },
+            kosten: { type: "string", enum: ["bis2000", "bis10000", "ueber10000", "unklar"] },
+            folgekosten: { type: "boolean" },
           },
         },
       ],

@@ -34,7 +34,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261215d',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261216a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -55,7 +55,7 @@ const api={
     if(!EXAMPLES.length){try{EXAMPLES=(await (await fetch('data/beispiele.json')).json()).map((e,k)=>({...e,example:true,status:0,answer:null,created_at:Date.now()-(k+3)*day}))}catch(e){}}
     return [...me.demo.ideas,...EXAMPLES].map(i=>({...i,...demoStats(i)}))},
   async add(idea){
-    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:[],lat:idea.lat,lng:idea.lng,ortsteil:idea.ortsteil,bezirk:idea.bezirk,place_name:idea.place_name||null,bg:'platz',category:idea.category,photo_url:idea.photo_url,vision_url:idea.vision_url,device:me.device})});
+    if(LIVE)return rest('ideas',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:idea.id,title:idea.title,needs:idea.needs,who:idea.who,body:idea.body||null,items:[],lat:idea.lat,lng:idea.lng,ortsteil:idea.ortsteil,bezirk:idea.bezirk,place_name:idea.place_name||null,bg:'platz',category:idea.category,photo_url:idea.photo_url,vision_url:idea.vision_url,kosten:idea.kosten||null,folgekosten:idea.folgekosten??null,device:me.device})});
     me.demo.ideas.unshift({...idea,items:[],example:false,status:0,answer:null,stars:0,ratings:0,comments:0,created_at:Date.now()});save()},
   async comments(id){
     if(LIVE)return (await rest(`comments_public?idea_id=eq.${encodeURIComponent(id)}&order=created_at.asc`)).map(c=>({...c,created_at:Date.parse(c.created_at)}));
@@ -64,6 +64,7 @@ const api={
     if(LIVE)return rest('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({idea_id:id,name:name||null,body,device:me.device})});
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
   async setImages(id,photo,vision){return rest('rpc/set_idea_images',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
+  async setKosten(id,k,f){return rest('rpc/set_idea_kosten',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_kosten:k,p_folge:f})})},
   async markAntrag(id,done){return rest('rpc/mark_antrag',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_done:done})})},
   async setAntragResult(id,text){return rest('rpc/set_antrag_result',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_result:text})})},
   async rate(id,stars){if(LIVE)return rest('rpc/rate_idea',{method:'POST',body:JSON.stringify({p_idea:id,p_device:me.device,p_stars:stars})})},
@@ -139,7 +140,8 @@ const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ide
 let cur='',prev='karte',sortBy='beliebt',IDEAS=[],openId=null,W=null;
 /* Verweildauer: welcher Bereich wie lange offen war (Wizard je Schritt) */
 let AREA='',AREA_T=0;
-const areaName=()=>cur==='neu'&&W?'idee_schritt_'+W.step:cur;
+let seg='liste';
+const areaName=()=>cur==='neu'&&W?'idee_schritt_'+W.step:cur==='ideen'&&seg==='atlas'?'atlas':cur;
 function areaTick(){const a=areaName();if(a===AREA)return;
   if(AREA&&!document.hidden)track('bereich_verlassen',{bereich:AREA,sekunden:Math.round((Date.now()-AREA_T)/1000)});
   AREA=a;AREA_T=Date.now();if(a)track('bereich_angesehen',{bereich:a})}
@@ -172,7 +174,7 @@ function show(n,opt={}){
   document.querySelectorAll('#tabs [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===n));
   closeSheets();if(!opt.keepScroll)$('main').scrollTop=0;
   if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
-  const h=n==='idee'?'idee-'+openId:n==='neu'?'':n;
+  const h=n==='idee'?'idee-'+openId:n==='neu'?'':n==='ideen'&&seg==='atlas'?'atlas':n;
   if(h&&location.hash!=='#'+h)history.replaceState(null,'','#'+h);
   areaTick()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
@@ -428,12 +430,12 @@ async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)retur
     const k=msgs.findIndex(m=>m.role==='user');msgs[k]={role:'user',content:`(Ort: ${placeText()}. ${W.photo?'Foto vorhanden':W.mode==='text'?'Kein Foto. Die Person möchte die Idee nur beschreiben, ohne Bild; erwähne kein Malen':'Kein Foto'}.) `+msgs[k].content};
     const r=await api.chat(msgs);if(!W)return;
     let idea=null;
-    if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:''}}
+    if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:'',kosten:KOSTEN[r.idea.kosten]?r.idea.kosten:null,folgekosten:typeof r.idea.folgekosten==='boolean'?r.idea.folgekosten:null}}
     W.chat.push({role:'assistant',content:r.reply,idea});W.chips=(r.chips||[]).slice(0,4);
     if(r.place_query){const np=await findPlace(r.place_query);if(!W)return;
       if(np){await setPlace(np.lat,np.lng,np.name);if(W&&W.place)W.chat.push({role:'assistant',content:`📍 Neuer Ort: ${W.place.name||np.name}, ${W.place.o}. Du kannst ihn bei Schritt 1 noch genauer setzen.`})}
       else W.chat.push({role:'assistant',content:'Den Ort habe ich auf der Karte nicht gefunden. Tipp oben auf „1 Ort“ und such ihn dort.'})}
-    if(idea){W.idea=idea;W.wish=idea.wish;W.title=idea.title;W.text=idea.summary;W.who=new Set(idea.who);W.needs=idea.needs;W.category=idea.category;
+    if(idea){W.idea=idea;W.wish=idea.wish;W.title=idea.title;W.text=idea.summary;W.who=new Set(idea.who);W.needs=idea.needs;W.category=idea.category;W.kosten=idea.kosten;W.folge=idea.folgekosten;
       W.busy=false;drawChat();setTimeout(()=>{if(W&&W.step===2&&W.idea===idea)goStep(3)},1600);return}}
   catch(e){W.chat.push({role:'assistant',content:'Ich bin gerade nicht erreichbar. Du kannst trotzdem direkt weiter zum Bild.'});W.chips=[]}
   W.busy=false;drawChat()}
@@ -493,7 +495,19 @@ function render4(){
     :'<div class="w4none">Ohne Bild. Du kannst später bei deiner Idee ein Foto nachreichen, dann malt die KI deinen echten Ort.</div>';
   if(!$('w-title').value)$('w-title').value=W.title||'';
   if(!$('w-text').value)$('w-text').value=W.text||'';
-  drawWho();$('w-err').textContent=''}
+  drawWho();drawKosten();$('w-err').textContent=''}
+const KOSTEN={bis2000:'bis 2.000 €',bis10000:'2.000 bis 10.000 €',ueber10000:'über 10.000 €',unklar:'weiß nicht'};
+const MMB_URL='https://bonn-macht-mit.de/beteiligungen/bonner-mitmachbudget-20252026';
+// Grobe Einordnung fürs Bonner Mitmachbudget: höchstens 10.000 €, einmalig, keine dauerhafte Pflege/Personal der Stadt.
+function mmbOk(i){const k=i.kosten;if(!k||k==='unklar'||i.folgekosten==null)return null;return (k==='bis2000'||k==='bis10000')&&i.folgekosten===false}
+function drawKosten(){const ok=mmbOk({kosten:W.kosten,folgekosten:W.folge});
+  $('w-kosten').innerHTML=Object.entries(KOSTEN).map(([k,n])=>`<button class="chip${W.kosten===k?' on':''}" data-k="${k}" aria-pressed="${W.kosten===k}">${W.kosten===k?'✓ ':''}${n}</button>`).join('');
+  $('w-folge').checked=W.folge===true;
+  $('w-mmb').innerHTML=ok===true?'<b>💶 Mitmachbudget-tauglich.</b> Deine Idee passt grob zu den Regeln des Bonner Mitmachbudgets. Läuft die nächste Runde, kannst du sie dort einreichen.'
+    :ok===false?'Fürs Bonner Mitmachbudget ist die Idee wohl zu groß oder braucht dauerhafte Pflege. Ein Bürgerantrag geht trotzdem.'
+    :'Schätz grob, was die Umsetzung kosten würde. Ideen bis 10.000 € ohne dauerhafte Pflege passen zum Bonner Mitmachbudget.'}
+$('w-kosten').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!W)return;W.kosten=W.kosten===b.dataset.k?null:b.dataset.k;if(W.folge==null)W.folge=false;drawKosten()});
+$('w-folge').addEventListener('change',()=>{if(!W)return;W.folge=$('w-folge').checked;drawKosten()});
 function drawWho(){$('w-who').innerHTML=WHO.map(n=>`<button class="chip${W.who.has(n)?' on':''}" data-n="${n}" aria-pressed="${W.who.has(n)}">${W.who.has(n)?'✓ ':''}${n}</button>`).join('')}
 $('w-who').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=b.dataset.n;W.who.has(n)?W.who.delete(n):W.who.add(n);drawWho()});
 $('w-title').addEventListener('input',()=>{if(W)W.title=$('w-title').value});
@@ -504,10 +518,10 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
   if(title.length<3){$('w-err').textContent='Gib deiner Idee noch einen Namen (mindestens 3 Zeichen).';$('w-title').focus();return}
   const needs=(W.needs||[]).slice(0,8);
   const idea={id:uid(),title,body:$('w-text').value.trim(),needs,who:[...W.who],category:W.category||catOf(needs,[]),
-    lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null};
+    lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null,kosten:W.kosten||null,folgekosten:W.kosten?!!W.folge:null};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
   try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;
-    track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,art:idea.photo_url?'foto':(idea.vision_url?'skizze':'nur_text'),kategorie:idea.category,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
+    track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,art:idea.photo_url?'foto':(idea.vision_url?'skizze':'nur_text'),kategorie:idea.category,kosten:idea.kosten||'keine',mitmachbudget:mmbOk(idea)===true,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
     $('okprev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="">`:'';$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
   catch(err){$('w-err').textContent='Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.'}
@@ -579,6 +593,28 @@ $('late-cam').addEventListener('change',latePhoto);$('late-lib').addEventListene
 /* ================= Bürgerantrag (§ 24 GO NRW) ================= */
 const ANTRAG_FORM='https://formulare.bonn.de/metaform/Form-Solutions/sid/assistant/61e67f2ef5d43b481498169f';
 const ANTRAG_INFO='https://www.bonn.de/vv/produkte/buergerantrag-anregungen-und-beschwerden-gemaess-24-gemeindeordnung-nrw.php';
+function mmbBox(i,own){if(i.example)return '';const ok=mmbOk(i);if(!own&&!ok)return '';
+  const c=(v,t)=>`<li class="${v===true?'y':v===false?'n':'q'}">${v===true?'✓':v===false?'✗':'?'} ${t}</li>`;
+  const k=i.kosten,kOk=k==='bis2000'||k==='bis10000'?true:k==='ueber10000'?false:null;
+  return `<div class="box mmbox"><h3>💶 Bonner Mitmachbudget</h3>
+   <p class="note" style="margin:0 0 6px">Die Stadt Bonn gibt Geld für kleine Projekte in den Stadtbezirken. Bürgerinnen und Bürger schlagen vor und stimmen ab. ${ok?'Diese Idee passt grob zu den Regeln.':own?'So passt deine Idee zu den Regeln:':''}</p>
+   <ul class="mmbl">${c(kOk,`Höchstens 10.000 € ${k?`<small>(geschätzt: ${esc(KOSTEN[k]||'')})</small>`:''}`)}${c(i.folgekosten==null?null:!i.folgekosten,'Einmalig, keine dauerhafte Pflege oder Personal der Stadt')}${c(true,'Klar an einem Ort im Stadtbezirk '+esc(loc(i).b))}${c(null,'Nützt der Allgemeinheit: entscheiden die Prüfung und die Abstimmung')}</ul>
+   ${own?`<p class="f" style="margin:10px 0 4px">Grobe Kosten</p><div class="chips" id="d-kosten">${Object.entries(KOSTEN).map(([kk,n])=>`<button class="chip${k===kk?' on':''}" data-k="${kk}">${k===kk?'✓ ':''}${n}</button>`).join('')}</div>
+   <label class="chk"><input type="checkbox" id="d-folge"${i.folgekosten?' checked':''}> Braucht dauerhafte Pflege oder Personal der Stadt</label>
+   ${ok?'<button class="btn sec" id="d-mmbcopy">Text fürs Mitmachbudget kopieren</button>':''}`:''}
+   <p class="note" style="margin:8px 0 0">Die nächste Runde ist noch nicht angekündigt, die letzte Einreichphase war im Sommer 2025. Unsere Einschätzung ist grob, prüfen tut am Ende die Stadt. <a href="${MMB_URL}" target="_blank" rel="noopener">Mehr zum Mitmachbudget</a></p></div>`}
+function mmbText(i){const l=loc(i);return `Vorschlag fürs Bonner Mitmachbudget: ${i.title}
+
+Ort: ${(l.n?l.n+', ':'')}Bonn-${l.o} (Stadtbezirk ${l.b})
+${i.body?'\nWorum es geht: '+i.body+'\n':''}${(i.who||[]).length?'\nWer davon profitiert: '+i.who.join(', ')+'\n':''}
+Grobe Kosten: ${KOSTEN[i.kosten]||'noch offen'}, einmalig, ohne dauerhafte Pflege.
+
+Idee mit Bild und Unterstützung aus der Nachbarschaft: https://baudirdeinviertel.de/#idee-${i.id}`}
+function bindMmb(i){const dk=$('d-kosten');if(!dk)return;
+  const upd=async(k,f)=>{try{await api.setKosten(i.id,k,f);i.kosten=k;i.folgekosten=f;track('kosten_geaendert',{kosten:k||'keine',mitmachbudget:mmbOk(i)===true});renderDetail(i)}catch(e){toast('Das hat nicht geklappt. Versuch es nochmal.')}};
+  dk.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)upd(i.kosten===b.dataset.k?null:b.dataset.k,i.kosten===b.dataset.k?null:!!i.folgekosten)});
+  $('d-folge').addEventListener('change',e=>upd(i.kosten||'unklar',e.target.checked));
+  const cp=$('d-mmbcopy');if(cp)cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(mmbText(i));toast('Text kopiert');track('mitmachbudget_text_kopiert')}catch(e){toast('Kopieren ging nicht')}})}
 function antragText(i){const l=loc(i),url=`https://baudirdeinviertel.de/#idee-${i.id}`;
   const wo=(l.n?l.n+', ':'')+'Bonn-'+l.o;
   return `Bürger*innenantrag nach § 24 GO NRW: ${i.title}
@@ -647,7 +683,40 @@ function league(){const sc={};IDEAS.forEach(i=>{const l=loc(i);const k=lg==='o'?
   $('duel').innerHTML=`<div class="chips" id="lgt">${[['o','Ortsteile'],['b','Stadtbezirke']].map(([k,n])=>`<button class="chip${lg===k?' on':''}" data-lg="${k}">${n}</button>`).join('')}</div>`+
    (top.length?top.map(([k,v],n)=>`<div class="bar"><span>${n+1}. ${esc(lg==='o'?k:BZN[k])}</span><span class="tr"><b style="width:${v/mx*100}%;background:${col(k)}"></b></span><em>${v}</em></div>`).join(''):'<p class="note">Noch ist alles offen. Mit deiner Idee holst du Punkte für deinen Ortsteil!</p>')+
    '<p class="note" style="margin-top:4px">Punkte: Idee 10 · Kommentar 3 · Bewertung 1</p>'}
+$('iseg').addEventListener('click',e=>{const b=e.target.closest('[data-seg]');if(!b||b.dataset.seg===seg)return;seg=b.dataset.seg;
+  track('ideen_ansicht',{ansicht:seg});history.replaceState(null,'','#'+(seg==='atlas'?'atlas':'ideen'));drawFeed();areaTick()});
+// Ideen-Atlas: was sich Bonn wünscht, zusammengefasst aus den veröffentlichten Ideen (ohne persönliche Daten).
+const CATC={'Grün & Klima':'#7bd389','Spielen & Bewegung':'#ffb84d','Treffpunkt & Kultur':'#b8a1ff','Mobilität & Sicherheit':'#5aa9e6','Ruhe & Sitzen':'#2ec4b6'};
+function drawAtlas(){const real=IDEAS.filter(i=>!i.example),pre=real.length<5,L=pre?IDEAS:real;
+  const cnt=(arr)=>{const m={};arr.forEach(k=>{if(k)m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bars=(rows,col,lab=k=>esc(k))=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(([k,v])=>`<div class="bar"><span>${lab(k)}</span><span class="tr"><b style="width:${v/mx*100}%;background:${col(k)}"></b></span><em>${v}</em></div>`).join('')};
+  const sup=L.reduce((a,i)=>a+(i.ratings||0),0),withPh=L.filter(i=>i.photo_url).length,mmb=L.filter(i=>mmbOk(i)).length;
+  const cats=cnt(L.map(i=>i.category||catOf(i.needs||[],i.items||[])));
+  const ort={};L.forEach(i=>{const l=loc(i);const o=ort[l.o]||(ort[l.o]={n:0,s:0,b:l.b,c:{}});o.n++;o.s+=(i.ratings||0)+(i.comments||0);const c=i.category||catOf(i.needs||[],i.items||[]);o.c[c]=(o.c[c]||0)+1});
+  const orte=Object.entries(ort).sort((a,b)=>b[1].n-a[1].n||b[1].s-a[1].s).slice(0,8);
+  const bez=cnt(L.map(i=>loc(i).b));
+  const needs=cnt(L.flatMap(i=>i.needs||[])).slice(0,6),who=cnt(L.flatMap(i=>i.who||[])).slice(0,5);
+  const top=[...L].sort((a,b)=>(b.stars*Math.min(b.ratings,10))-(a.stars*Math.min(a.ratings,10))||b.ratings-a.ratings).slice(0,3);
+  const topCat=o=>Object.entries(o.c).sort((a,b)=>b[1]-a[1])[0][0];
+  $('atlas').innerHTML=`<div class="atl">
+   <h2 class="atl-h">Was wünscht sich Bonn?</h2>
+   <p class="note">${pre?'<b>Vorschau:</b> Noch gibt es wenige Ideen aus der Nachbarschaft, deshalb zählen die Beispielideen hier mit. Mit jeder neuen Idee wird der Atlas echter.':'Zusammengefasst aus allen veröffentlichten Ideen aus der Nachbarschaft. Ohne Namen, ohne persönliche Daten.'}</p>
+   <div class="kpis"><div><b>${L.length}</b><span>Ideen</span></div><div><b>${Object.keys(ort).length}</b><span>Ortsteile</span></div><div><b>${sup}</b><span>Bewertungen</span></div><div><b>${L.length?Math.round(withPh/L.length*100):0}%</b><span>mit echtem Foto</span></div></div>
+   <div class="box"><h3>Die großen Themen</h3>${bars(cats,k=>CATC[k]||'#2ec4b6')}</div>
+   <div class="box"><h3>Wo am meisten los ist</h3>${orte.map(([o,v],n)=>`<div class="orow"><span class="vt" style="background:${BZ[v.b]}">${n+1}. ${esc(o)}</span><span class="note">${v.n} ${v.n===1?'Idee':'Ideen'} · vor allem ${esc(topCat(v))}</span></div>`).join('')||'<p class="note">Noch keine Ideen.</p>'}</div>
+   <div class="box"><h3>Stadtbezirke</h3>${bars(bez,k=>BZ[k]||'#2ec4b6',k=>esc(BZN[k]||k))}</div>
+   ${needs.length?`<div class="box"><h3>Was gebraucht wird</h3>${bars(needs,()=>'#c6f432')}</div>`:''}
+   ${who.length?`<div class="box"><h3>Für wen</h3>${bars(who,()=>'#5aa9e6')}</div>`:''}
+   <div class="box"><h3>Beliebteste Ideen</h3>${top.map(i=>`<button class="trow" data-open="${esc(i.id)}"><b>${esc(i.title)}</b><span class="note">${esc(loc(i).o)} · ${i.ratings||0} Bewertungen${i.example?' · Beispiel':''}</span></button>`).join('')}</div>
+   <div class="box"><h3>💶 Passt zum Mitmachbudget</h3><p style="margin:0"><b>${mmb}</b> ${mmb===1?'Idee passt':'Ideen passen'} grob zu den Regeln des Bonner Mitmachbudgets: höchstens 10.000 €, einmalig, ohne dauerhafte Pflege.</p></div>
+   <div class="box atl-cta"><h3>Dein Viertel fehlt noch?</h3><p class="note" style="margin:0 0 8px">Mach ein Foto von einer Ecke, die mehr könnte, und bring dein Viertel in den Atlas.</p><button class="btn main" id="atl-new">Idee starten</button></div>
+  </div>`;
+  $('atl-new').onclick=()=>{track('klick',{element:'atlas_idee_starten',bereich:'atlas'});startIdea(null)}}
+$('atlas').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openIdea(b.dataset.open)});
 async function drawFeed(){
+  document.querySelectorAll('#iseg [data-seg]').forEach(b=>{const on=b.dataset.seg===seg;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  $('ilist').hidden=seg==='atlas';$('atlas').hidden=seg!=='atlas';$('ttl').textContent=seg==='atlas'?'Ideen-Atlas':TT.ideen;
+  if(seg==='atlas'){await loadIdeas();drawAtlas();return}
   await loadIdeas();league();
   $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('')+
     ['alle',...Object.keys(CAT)].map(k=>`<button class="chip${cf===k?' on':''}" data-cf="${esc(k)}">${k==='alle'?'Alle Themen':esc(k)}</button>`).join('');
@@ -683,7 +752,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   $('detail').innerHTML=`<div class="dt"><div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div>
   ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
   ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
-  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
+  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
   <div class="tags" style="margin:0 0 6px"><span class="cat">${esc(i.category||catOf(i.needs||[],i.items||[]))}</span>${(i.needs||[]).map(n=>`<span>${esc(n)}</span>`).join('')}${(i.who||[]).map(n=>`<span>für ${esc(n)}</span>`).join('')}</div>
@@ -692,7 +761,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">Nachbarn einladen</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
-  ${late}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
+  ${late}${mmbBox(i,own)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
    <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="300" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
@@ -700,6 +769,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   ${own?'':`<button class="flag" data-flag="idea:${esc(i.id)}">Diese Idee melden</button>`}</div>`;
   $('d-share').addEventListener('click',()=>share(i));
   const da=$('d-antrag');if(da)da.addEventListener('click',()=>openAntrag(i));
+  bindMmb(i);
   const dv=$('dv');if(dv)dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
     me.rated[i.id]=n;save();try{await api.rate(i.id,n);track('idee_bewertet',{sterne:n,beispiel:!!i.example});toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
@@ -780,11 +850,12 @@ async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.incl
 function route(){const h=location.hash.slice(1);
   if(h.startsWith('idee-'))return openIdea(h.slice(5));
   if(h==='neu'||h==='begleiter'){if(cur!=='neu')startIdea(null);return}
-  if(['ideen','meine','karte','feedback'].includes(h)){if(h!==cur)show(h);return}
+  if(h==='atlas'){seg='atlas';if(cur!=='ideen')show('ideen');else drawFeed();return}
+  if(['ideen','meine','karte','feedback'].includes(h)){if(h==='ideen'&&seg==='atlas'){seg='liste';if(cur==='ideen')drawFeed()}if(h!==cur)show(h);return}
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261215d';
+const APPV='20261216a';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

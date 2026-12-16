@@ -64,6 +64,10 @@ INSIGHTS = [
      "funnelsFilter": {"funnelWindowInterval": 1, "funnelWindowIntervalUnit": "day", "funnelVizType": "steps"}}}),
   ("14 · Standort-Probleme nach Browser", "Wo die Standortfreigabe scheitert.",
    trends([ev("standort_fehler", math="total")], "ActionsBarValue", "browser")),
+  ("15 · Ideen-Atlas und Mitmachbudget", "Atlas geöffnet, Ideen mit Mitmachbudget-Einordnung, Text kopiert.",
+   trends([ev("ideen_ansicht", math="total", properties=prop("ansicht", ["atlas"]), custom_name="Atlas geöffnet"),
+           ev("idee_veroeffentlicht", math="total", properties=prop("mitmachbudget", ["true"]), custom_name="Veröffentlicht, Mitmachbudget-tauglich"),
+           ev("mitmachbudget_text_kopiert", math="total", custom_name="Mitmachbudget-Text kopiert")], "ActionsBarValue")),
 ]
 
 existing = [d for d in api("GET", P + "/dashboards/?limit=200").get("results", []) if d.get("name") == NAME and not d.get("deleted")]
