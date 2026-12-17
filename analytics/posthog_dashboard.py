@@ -70,6 +70,10 @@ INSIGHTS = [
            ev("mitmachbudget_text_kopiert", math="total", custom_name="Mitmachbudget-Text kopiert")], "ActionsBarValue")),
   ("16 · Wo geteilt wird", "Geteilte Ideen und App-Empfehlungen nach Kanal (WhatsApp, Instagram, nebenan.de …).",
    trends([ev("idee_geteilt", math="total"), ev("app_empfohlen", math="total")], "ActionsBarValue", "kanal")),
+  ("17 · Welcher Bildvorschlag gewählt wird", "Von drei Vorschlägen: Wie oft wird gewechselt, und zu welchem? Vorschlag 1 ist der wörtlichste.",
+   trends([ev("variante_gewaehlt", math="total")], "ActionsBarValue", "nr")),
+  ("18 · Von wo aus geteilt wird", "Erfolgsseite, Bild in der Ideenansicht, eigene Karte …",
+   trends([ev("teilen_geoeffnet", math="total")], "ActionsBarValue", "quelle")),
 ]
 
 existing = [d for d in api("GET", P + "/dashboards/?limit=200").get("results", []) if d.get("name") == NAME and not d.get("deleted")]

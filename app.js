@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261217b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -305,7 +305,7 @@ searchBox($('search'),$('q'),$('results'),(lat,lng,name)=>mapPick(lat,lng,name,t
 
 /* ================= Neue Idee: 4 Schritte ================= */
 function startIdea(place){stopRec(true);
-  W={step:1,place:null,photo:null,msg1:'',chat:[],chips:STARTERS,busy:false,sent:0,idea:null,wish:'',paintedWish:'',before:null,vision:null,gen:false,err:'',title:'',text:'',who:new Set(),needs:[],category:''};
+  W={step:1,place:null,photo:null,msg1:'',chat:[],chips:STARTERS,busy:false,sent:0,idea:null,wish:'',paintedWish:'',before:null,vision:null,variants:null,vi:0,gen:false,err:'',title:'',text:'',who:new Set(),needs:[],category:''};
   if(place)W.place={lat:place.lat,lng:place.lng,o:place.o,b:place.b,name:place.name||''};
   W.maxStep=1;W.t0=Date.now();track('idee_gestartet',{ort_vorgewaehlt:!!place});
   show('neu');goStep(1)}
@@ -356,7 +356,7 @@ async function setPlace(lat,lng,name,fly=true){await ensureGeo();if(!W)return;co
   const keep=!fly&&W.place;
   if(!W.place)track('ort_gewaehlt',{stadtbezirk:w.b});
   W.place={lat:+lat.toFixed(5),lng:+lng.toFixed(5),...w,name:name||''};W.msg1='';
-  if(W.vision){W.vision=null;W.before=null}
+  if(W.vision){W.vision=null;W.before=null;W.variants=null;W.vi=0}
   if(W.step===1)render1();
   if(!name){const n=await reverse(lat,lng);if(n&&W&&W.place&&W.place.lat===+lat.toFixed(5)){W.place.name=n;if(W.step===1)$('w1-name').textContent=n}}
   if(keep&&navigator.vibrate)navigator.vibrate(10)}
@@ -370,7 +370,7 @@ async function onPhoto(e,lib){const f=e.target.files&&e.target.files[0];e.target
   try{W.photo=await loadPhoto(f)}catch(err){W.msg1='Das Foto ließ sich nicht laden. Versuch es nochmal.';render1();track('foto_fehler');return}
   track('foto_hinzugefuegt',{quelle:lib?'mediathek':'kamera'});
   if(W.mode)W.mode=undefined;
-  W.vision=null;W.before=null;
+  W.vision=null;W.before=null;W.variants=null;W.vi=0;
   if(W.place&&W.step===3){render3();paint();return}
   if(W.place){render1();toast('Foto ist drin');return}
   if(gps){await ensureGeo();if(whereIs(gps.lat,gps.lng)){await setPlace(gps.lat,gps.lng,'');if(W&&W.place){track('ort_aus_foto');toast('Ort aus dem Foto übernommen');return}}}
@@ -460,6 +460,8 @@ function render3(){
   $('vempty').hidden=!!(v||W.gen);$('vempty').textContent=W.photo?'Hier erscheint gleich dein Ort als KI-Vision.':'Hier erscheint gleich dein Bild.';
   if(!v&&W.photo&&!W.gen){$('vempty').style.backgroundImage=`url("${W.photo}")`;$('vempty').classList.add('ph')}else{$('vempty').style.backgroundImage='';$('vempty').classList.remove('ph')}
   $('aiwait').hidden=!W.gen;
+  const vs=W.variants||[];$('vvar').hidden=!(vs.length>1&&!W.gen);
+  if(vs.length>1){$('vvar-row').innerHTML=vs.map((x,k)=>`<button type="button" class="vv${k===W.vi?' on':''}" data-vi="${k}" aria-pressed="${k===W.vi}"><img src="${esc(x.url)}" alt=""><span>${esc(x.label||'Vorschlag '+(k+1))}</span></button>`).join('');$('vvar-note').textContent=(vs[W.vi]||{}).note||''}
   $('w3-err').hidden=!W.err;$('w3-err').textContent=W.err;
   $('w3-fix').hidden=!W.vision;$('w3-wishbox').hidden=!!W.vision;
   $('w3-real').hidden=!(W.vision&&!W.photo&&!W.gen);$('w3-again').hidden=!W.vision||W.gen;
@@ -467,18 +469,19 @@ function render3(){
   if(cmp)setCmp(+$('cmpr').value)}
 function setCmp(v){$('vclip').style.clipPath=`inset(0 ${100-v}% 0 0)`}
 $('cmpr').addEventListener('input',e=>setCmp(+e.target.value));
+$('vvar-row').addEventListener('click',e=>{const b=e.target.closest('[data-vi]');if(!b||!W||!W.variants)return;W.vi=+b.dataset.vi;W.vision=W.variants[W.vi].url;track('variante_gewaehlt',{nr:W.vi+1});render3()});
 $('w3-wish').addEventListener('input',()=>{W.wish=$('w3-wish').value;if(W.err){W.err=''}render3()});
 async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim()||W.wish.trim();
   if(!fix&&wish.length<3){W.err='Beschreib kurz, was auf dem Bild zu sehen sein soll.';render3();return}
   if(!fix)W.wish=wish;W.gen=true;W.err='';render3();
-  let k=0;$('aiwait-t').textContent=WAITS[0];const tick=setInterval(()=>$('aiwait-t').textContent=WAITS[++k%WAITS.length],3500);
+  let k=0;$('aiwait-t').textContent=WAITS[0];$('aiwait-s').textContent=fix?'Das dauert etwa 20 Sekunden.':'Die KI malt drei Vorschläge. Das dauert etwa 30 Sekunden.';const tick=setInterval(()=>$('aiwait-t').textContent=WAITS[++k%WAITS.length],3500);
   const mine=W,t1=Date.now(),modus=fix?'anpassung':W.photo?'foto':'ohne_foto';
   try{const r=fix?await api.vision({before:W.vision,edit:true,wish:fix,place:placeText(),w:1024,h:768})
       :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
-    if(fix){W.vision=r.after;$('w3-fb').value='';toast('Bild angepasst')}
-    else{W.before=r.before||null;W.vision=r.after;W.paintedWish=wish}
-    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,sekunden:Math.round((Date.now()-t1)/1000)})}
+    if(fix){W.vision=r.after;if(W.variants&&W.variants[W.vi])W.variants[W.vi].url=r.after;$('w3-fb').value='';toast('Bild angepasst')}
+    else{W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
+    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,varianten:fix?1:(W.variants||[]).length,sekunden:Math.round((Date.now()-t1)/1000)})}
   catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
 $('w3-again').addEventListener('click',()=>{const t=$('w3-fb').value.trim();if(t){W.wish=(W.wish+' '+t).trim();$('w3-wish').value=W.wish;$('w3-fb').value=''}W.err='';paint()});
@@ -649,7 +652,7 @@ let lateBusy=false;
 async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.value='';const i=IDEAS.find(x=>x.id===openId);if(!f||!i||lateBusy)return;
   lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
   try{const img=await loadPhoto(f);notice('Die KI malt jetzt deine Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
-    const r=await api.vision({image:img,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
+    const r=await api.vision({image:img,single:true,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
     await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;track('foto_nachgereicht',{tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
     $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast('Foto ist drin, die Idee zeigt jetzt deinen echten Ort');loadIdeas()}
   catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
@@ -919,7 +922,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217a';
+const APPV='20261217b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

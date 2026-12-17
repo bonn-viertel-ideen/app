@@ -4,32 +4,57 @@
 // Ohne Foto: Claude beschreibt aus Wunsch und Ort eine ganze Szene, FLUX.2 malt sie neu.
 // Secrets (Edge Functions → Secrets): ANTHROPIC_API_KEY, BFL_API_KEY. SUPABASE_URL und
 // SUPABASE_SERVICE_ROLE_KEY stellt Supabase selbst bereit.
-// Kostenbremse: höchstens PRO_GERAET Bilder pro Gerät und GESAMT Bilder insgesamt in 24 Stunden.
+// Kostenbremse: höchstens PRO_GERAET Aufträge pro Gerät und GESAMT Aufträge insgesamt in 24 Stunden.
+// Ein Auftrag liefert bis zu drei Varianten zur Auswahl (Anpassungen und Foto-Nachreichen: eine).
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const PRO_GERAET = 10;
-const GESAMT = 150;
+const PRO_GERAET = 8; // Aufträge pro Gerät und Tag (ein Auftrag = bis zu 3 Bilder)
+const GESAMT = 60; // Aufträge insgesamt pro Tag
 const BFL = "https://api.eu.bfl.ai/v1/flux-2-pro";
 
 const anthropic = new Anthropic();
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-const SYSTEM = `You turn a citizen's wish for a public place in Bonn, Germany into one short editing instruction for a photo-editing model.
-The input is a photo of the real place and the wish in German.
-Write the instruction in English, at most 70 words. Always:
-- keep the same camera position, perspective, light and the existing buildings, so the place stays recognisable;
-- describe only the changes the person wants (trees, benches, play equipment, water features, shade sails, bike racks, planters, lighting, small stages, café tables …) as realistic, high-quality, buildable urban design in a German city;
-- end with: "Photorealistic, natural daylight, no text, no logos."
-If there is no photo (the input says "Kein Foto"), write instead a full scene description (at most 90 words) of a typical, realistic street-level view of the named place type in Bonn, Germany (German residential or shopping street, typical facades, pavement), showing the wished changes, eye-level camera; end the same way.
-If the input says "Änderung am Bild", the photo is an earlier visualisation of the idea and the wish is feedback on it (for example "it is a busy main road, not a pedestrian zone", "fewer benches", "more colourful"). Write an instruction that keeps the image as it is and applies only the requested changes, staying realistic for the place.
-Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string.`;
+const SYSTEM = `You are an experienced urban designer in Germany. A citizen of Bonn has a wish for a public place. You turn it into editing instructions for a photo-editing model (FLUX.2).
+You see the photo of the real place (if there is one). Look at it carefully first.
+
+The wish is the brief. Respect its scope strictly:
+- Add or change only what the person asked for. If they want a light installation, add lighting and nothing else. If they want two benches, add two benches.
+- Never redesign the whole place. Never remove, move or replace buildings, roofs, canopies, tracks, roads, platforms, stops, signs, trees or walls unless the wish says so.
+- Prefer small, buildable, affordable interventions a German city could realistically carry out, with real materials and correct scale.
+- Professional quality: tasteful, well placed, fitting the existing architecture. No fantasy, no futuristic or utopian look, no crowds.
+
+Each instruction (English, at most 80 words):
+- starts with "Edit this photo:" and describes precisely what to add and where (left, right, foreground, along the wall …);
+- names 2–4 concrete existing elements you see that must stay exactly as they are (for example "keep the station canopy on the left, the tram tracks and the grey paving unchanged");
+- says to keep the same camera position, perspective and light;
+- ends with: "Photorealistic, no text, no logos."
+
+Write N variants (N is given in the input). They are different design directions within the same scope, so the person can choose. Variant 1 follows the person's words most literally. For example, for "Lichtinstallation": warm string lights across the walkway / slim coloured light columns along the edge / illuminated lines in the ground.
+For each variant also write label (German, 2 to 4 words) and note (German, one short sentence, what makes this variant different).
+
+If there is no photo (the input says "Kein Foto"), write instead full scene descriptions (at most 90 words) of a realistic street-level view of the named place in Bonn, Germany, eye-level camera, showing only the wished changes; end the same way.
+If the input says "Änderung am Bild", the image is an earlier visualisation and the wish is feedback on it (for example "it is a busy main road", "fewer benches", "more colourful"). Write exactly one variant that keeps the image as it is and applies only the requested change.
+Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string and variants has exactly N entries.`;
 
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["ok", "prompt", "hint"],
-  properties: { ok: { type: "boolean" }, prompt: { type: "string" }, hint: { type: "string" } },
+  required: ["ok", "hint", "variants"],
+  properties: {
+    ok: { type: "boolean" },
+    hint: { type: "string" },
+    variants: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["label", "note", "prompt"],
+        properties: { label: { type: "string" }, note: { type: "string" }, prompt: { type: "string" } },
+      },
+    },
+  },
 };
 
 const CORS = {
@@ -40,6 +65,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const fail = (message: string, status = 500) => json({ error: message }, status);
+class HttpError extends Error { constructor(m: string, public status: number) { super(m); } }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const r16 = (n: number) => Math.max(256, Math.min(1440, Math.round(n / 16) * 16));
 
@@ -53,7 +79,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("Nur POST", 405);
 
-  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean, edit: boolean;
+  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean, edit: boolean, n: number;
   try {
     const b = await req.json();
     image = typeof b.image === "string" ? b.image : "";
@@ -62,6 +88,7 @@ Deno.serve(async (req) => {
     place = String(b.place || "").trim().slice(0, 120);
     nophoto = b.nophoto === true;
     edit = b.edit === true;
+    n = edit || b.single === true ? 1 : 3;
     device = String(b.device || "");
     w = r16(+b.w || 1024);
     h = r16(+b.h || 768);
@@ -78,7 +105,7 @@ Deno.serve(async (req) => {
     db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).neq("status", "sprache").gte("created_at", since),
     db.from("vision_jobs").select("id", { count: "exact", head: true }).neq("status", "sprache").gte("created_at", since),
   ]);
-  if ((mine.count ?? 0) >= PRO_GERAET) return fail(`Du hast heute schon ${PRO_GERAET} KI-Bilder erzeugt. Morgen geht es weiter!`, 429);
+  if ((mine.count ?? 0) >= PRO_GERAET) return fail(`Du hast heute schon ${PRO_GERAET}-mal Bilder malen lassen. Morgen geht es weiter!`, 429);
   if ((all.count ?? 0) >= GESAMT) return fail("Heute wurden schon sehr viele KI-Bilder erzeugt. Morgen geht es weiter!", 429);
   const job = crypto.randomUUID();
   await db.from("vision_jobs").insert({ id: job, device, status: "start" });
@@ -99,42 +126,59 @@ Deno.serve(async (req) => {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: SYSTEM,
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: `${edit ? "Änderung am Bild." : nophoto ? "Kein Foto." : "Foto vorhanden."}\nOrt: ${place || "Bonn"}\nWunsch: ${wish}` }],
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      messages: [{
+        role: "user",
+        content: [
+          ...(before ? [{ type: "image" as const, source: { type: "url" as const, url: before } }] : []),
+          { type: "text" as const, text: `${edit ? "Änderung am Bild." : nophoto ? "Kein Foto." : "Foto vorhanden (siehe Bild)."}\nN: ${n}\nOrt: ${place || "Bonn"}\nWunsch: ${wish}` },
+        ],
+      }],
     });
     const text = msg.content.find((c) => c.type === "text");
     if (msg.stop_reason === "refusal" || !text || text.type !== "text") return fail("Diesen Wunsch kann ich nicht umsetzen. Versuch es anders.", 422);
     const plan = JSON.parse(text.text);
     if (!plan.ok) return fail(plan.hint || "Diesen Wunsch kann ich nicht umsetzen. Versuch es anders.", 422);
+    const plans = (Array.isArray(plan.variants) ? plan.variants : []).filter((v: { prompt?: string }) => v && typeof v.prompt === "string" && v.prompt.length > 10).slice(0, n);
+    if (!plans.length) return fail("Das Bild ist leider nichts geworden. Nochmal?", 502);
 
-    // 3. Foto bearbeiten lassen
+    // 3. Varianten parallel malen lassen
     const key = Deno.env.get("BFL_API_KEY")!;
-    const start = await fetch(BFL, {
-      method: "POST",
-      headers: { "x-key": key, accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: plan.prompt, ...(before ? { input_image: before } : {}), width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
-    });
-    if (start.status === 402) { console.error("BFL: Guthaben leer"); return fail("Die Foto-KI macht gerade Pause. Versuch es später nochmal.", 503); }
-    if (!start.ok) { console.error("BFL Start", start.status, await start.text()); return fail("Die Foto-KI ist gerade nicht erreichbar.", 502); }
-    const { polling_url } = await start.json();
-
-    let sample = "";
-    for (let i = 0; i < 120 && !sample; i++) {
-      await sleep(1000);
-      const p = await fetch(polling_url, { headers: { "x-key": key, accept: "application/json" } });
-      if (!p.ok) continue;
-      const r = await p.json();
-      if (r.status === "Ready") sample = r.result?.sample;
-      else if (r.status === "Request Moderated" || r.status === "Content Moderated") return fail("Das Bild wurde vom Sicherheitsfilter gestoppt. Bitte keine Personen oder Kennzeichen und einen anderen Wunsch probieren.", 422);
-      else if (r.status === "Error" || r.status === "Failed" || r.status === "Task not found") { console.error("BFL", r); return fail("Das Bild ist leider nichts geworden. Nochmal?", 502); }
+    const paintOne = async (prompt: string, nr: number): Promise<string> => {
+      const start = await fetch(BFL, {
+        method: "POST",
+        headers: { "x-key": key, accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, ...(before ? { input_image: before } : {}), width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
+      });
+      if (start.status === 402) { console.error("BFL: Guthaben leer"); throw new HttpError("Die Foto-KI macht gerade Pause. Versuch es später nochmal.", 503); }
+      if (!start.ok) { console.error("BFL Start", start.status, await start.text()); throw new HttpError("Die Foto-KI ist gerade nicht erreichbar.", 502); }
+      const { polling_url } = await start.json();
+      let sample = "";
+      for (let i = 0; i < 120 && !sample; i++) {
+        await sleep(1000);
+        const p = await fetch(polling_url, { headers: { "x-key": key, accept: "application/json" } });
+        if (!p.ok) continue;
+        const r = await p.json();
+        if (r.status === "Ready") sample = r.result?.sample;
+        else if (r.status === "Request Moderated" || r.status === "Content Moderated") throw new HttpError("Das Bild wurde vom Sicherheitsfilter gestoppt. Bitte keine Personen oder Kennzeichen und einen anderen Wunsch probieren.", 422);
+        else if (r.status === "Error" || r.status === "Failed" || r.status === "Task not found") { console.error("BFL", r); throw new HttpError("Das Bild ist leider nichts geworden. Nochmal?", 502); }
+      }
+      if (!sample) throw new HttpError("Das dauert gerade zu lange. Versuch es gleich nochmal.", 504);
+      // 4. Ergebnis sofort sichern (BFL-Links laufen nach 10 Minuten ab)
+      const out = new Uint8Array(await (await fetch(sample)).arrayBuffer());
+      return await upload(`${job}/nachher${nr ? "-" + (nr + 1) : ""}.jpg`, out);
+    };
+    const results = await Promise.allSettled(plans.map((v: { prompt: string }, k: number) => paintOne(v.prompt, k)));
+    const variants = results
+      .map((r, k) => r.status === "fulfilled" ? { url: r.value, label: String(plans[k].label || "").slice(0, 40), note: String(plans[k].note || "").slice(0, 160) } : null)
+      .filter(Boolean) as { url: string; label: string; note: string }[];
+    if (!variants.length) {
+      const e = (results[0] as PromiseRejectedResult).reason;
+      if (e instanceof HttpError) return fail(e.message, e.status);
+      throw e;
     }
-    if (!sample) return fail("Das dauert gerade zu lange. Versuch es gleich nochmal.", 504);
-
-    // 4. Ergebnis sofort sichern (BFL-Links laufen nach 10 Minuten ab)
-    const out = new Uint8Array(await (await fetch(sample)).arrayBuffer());
-    const after = await upload(`${job}/nachher.jpg`, out);
     await db.from("vision_jobs").update({ status: "fertig" }).eq("id", job);
-    return json({ before, after, prompt: plan.prompt });
+    return json({ before, after: variants[0].url, variants });
   } catch (err) {
     console.error("foto-ki", err);
     return fail("Da ist etwas schiefgelaufen. Versuch es nochmal.", 500);

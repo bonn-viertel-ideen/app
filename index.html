@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261217a">
+<link rel="stylesheet" href="style.css?v=20261217b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -171,10 +171,11 @@
             <img id="v-img" alt="KI-Vision: so könnte der Ort aussehen" hidden>
             <div class="vclip" id="vclip" hidden><img id="v-before" alt="Dein Foto, wie es heute aussieht"></div>
             <span class="vlbl" id="v-lbl" hidden>KI-Vision</span>
-            <div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span><small>Das dauert etwa 20 Sekunden.</small></div>
+            <div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span><small id="aiwait-s">Das dauert etwa 30 Sekunden.</small></div>
             <div class="vempty" id="vempty">Hier erscheint gleich dein Bild.</div>
           </div>
           <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Vision vergleichen"><div><span>← Heute</span><span>KI-Vision →</span></div></div>
+          <div class="vvar" id="vvar" hidden><p class="f">Drei Vorschläge: Welche Richtung gefällt dir?</p><div class="vvar-row" id="vvar-row"></div><p class="note" id="vvar-note"></p></div>
           <div class="msgbox err" id="w3-err" hidden></div>
           <div class="fix" id="w3-wishbox" hidden>
             <label class="f" for="w3-wish">Das soll auf dem Bild zu sehen sein</label>
@@ -332,7 +333,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261217a"></script>
-<script src="app.js?v=20261217a"></script>
+<script src="config.js?v=20261217b"></script>
+<script src="app.js?v=20261217b"></script>
 </body>
 </html>
