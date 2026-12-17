@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217f',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261217g',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -406,6 +406,8 @@ async function exifGps(f){if(!/jpe?g/i.test(f.type||'')&&!/\.jpe?g$/i.test(f.nam
       return isFinite(lat)&&isFinite(lng)&&(lat||lng)?{lat,lng}:null}
     if((m&0xFF00)!==0xFF00)break;o+=2+len}
   return null}
+// Kleine Fassung des Fotos für den Begleiter (512 × 384), damit er sieht, was wirklich da ist
+function smallPhoto(src){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=512;c.height=384;c.getContext('2d').drawImage(im,0,0,512,384);try{res(c.toDataURL('image/jpeg',.7))}catch(e){res(null)}};im.onerror=()=>res(null);im.src=src})}
 function loadPhoto(f){return new Promise((res,rej)=>{const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{const c=document.createElement('canvas');c.width=1024;c.height=768;const r=4/3;let sw=im.width,sh=im.height;if(sw/sh>r)sw=sh*r;else sh=sw/r;
     c.getContext('2d').drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,1024,768);URL.revokeObjectURL(url);
@@ -431,7 +433,8 @@ async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)retur
   try{const msgs=W.chat.map(m=>({role:m.role,content:m.content}));
     const k=msgs.findIndex(m=>m.role==='user');msgs[k]={role:'user',content:`(Ort: ${placeText()}. ${W.photo?'Foto vorhanden':W.mode==='text'?'Kein Foto. Die Person möchte die Idee nur beschreiben, ohne Bild; erwähne kein Malen':'Kein Foto'}.) `+msgs[k].content};
     if(!W.conv)W.conv=uid();
-    const r=await api.chat(msgs,{conv:W.conv,ortsteil:W.place&&W.place.o||null,foto:!!W.photo});if(!W)return;
+    if(W.photo&&W.photoSmallOf!==W.photo){W.photoSmall=await smallPhoto(W.photo);W.photoSmallOf=W.photo}
+    const r=await api.chat(msgs,{conv:W.conv,ortsteil:W.place&&W.place.o||null,foto:!!W.photo,photo:W.photo?W.photoSmall:null});if(!W)return;
     let idea=null;
     if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:'',kosten:KOSTEN[r.idea.kosten]?r.idea.kosten:null,folgekosten:typeof r.idea.folgekosten==='boolean'?r.idea.folgekosten:null}}
     W.chat.push({role:'assistant',content:r.reply,idea});W.chips=(r.chips||[]).slice(0,4);
@@ -483,7 +486,7 @@ async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim
     if(W!==mine)return;
     if(fix){W.vision=r.after;if(W.variants&&W.variants[W.vi])W.variants[W.vi].url=r.after;$('w3-fb').value='';toast('Bild angepasst')}
     else{api.convEvent(W.conv,'bild');if(r.bereinigt){toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_bereinigt')}W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
-    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,varianten:fix?1:(W.variants||[]).length,sekunden:Math.round((Date.now()-t1)/1000)})}
+    $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,varianten:fix?1:(W.variants||[]).length,aussortiert:r.aussortiert||0,sekunden:Math.round((Date.now()-t1)/1000)})}
   catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
 $('w3-again').addEventListener('click',()=>{const t=$('w3-fb').value.trim();if(t){W.wish=(W.wish+' '+t).trim();$('w3-wish').value=W.wish;$('w3-fb').value=''}W.err='';paint()});
@@ -924,7 +927,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217f';
+const APPV='20261217g';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

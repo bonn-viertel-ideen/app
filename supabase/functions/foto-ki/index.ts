@@ -22,6 +22,13 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const SYSTEM = `You are an experienced urban designer in Germany. A citizen of Bonn has a wish for a public place. You turn it into editing instructions for a photo-editing model (FLUX.2).
 You see the photo of the real place (if there is one). Look at it carefully first.
 
+First, in scene, describe the photo's layout in English (at most 60 words): what is on the left, in the centre, on the right, in the foreground and background, which surfaces exist (walls, glass panels, advertising cases, ground), and the light (day, night, rain, blur).
+
+Placement rules (most important, the result must stay believable):
+- Use only surfaces and spaces that actually exist in the photo. Never turn a street, road, track, sky or open space into a wall or building, and never add new walls, buildings or structures to carry something.
+- Put artworks, murals or posters only on an existing wall, glass panel, advertising case, column or similar surface, at a realistic size for that surface. If the wish names a place, use it; otherwise choose the most plausible existing surface.
+- Keep everything else exactly as in the photo: same framing, perspective, light, weather, time of day, sharpness and colours. A dark, rainy or blurry photo stays dark, rainy or blurry.
+
 The wish is the brief. Respect its scope strictly:
 - Add or change only what the person asked for. If they want a light installation, add lighting and nothing else. If they want two benches, add two benches.
 - Never redesign the whole place. Never remove, move or replace buildings, roofs, canopies, tracks, roads, platforms, stops, signs, trees or walls unless the wish says so.
@@ -31,6 +38,7 @@ The wish is the brief. Respect its scope strictly:
 
 Each instruction (English, at most 80 words):
 - starts with "Edit this photo:" and describes precisely what to add and where (left, right, foreground, along the wall …);
+- names the exact existing surface or spot from your scene description where the change goes;
 - names 2–4 concrete existing elements you see that must stay exactly as they are (for example "keep the station canopy on the left, the tram tracks and the grey paving unchanged");
 - says to keep the same camera position, perspective and light;
 - ends with: "No people, no readable licence plates. Photorealistic, no text, no logos."
@@ -101,12 +109,26 @@ function pixelate(img: Image, regions: Region[]) {
 }
 const b64of = (bytes: Uint8Array) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
+const FAITH = `You compare an original photo of a real place with edited drafts. A draft is faithful (treu) if the place is still clearly the same: same framing and perspective, same buildings, streets, ground and objects, and the only changes are the wished additions placed on surfaces or spaces that really exist in the original. A draft is not faithful if it adds new walls, buildings or structures, covers a street or open space, removes or moves existing things, or changes the viewpoint noticeably. Give a short German reason for each.`;
+const FAITH_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["entwuerfe"],
+  properties: {
+    entwuerfe: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["nr", "treu", "grund"], properties: { nr: { type: "integer" }, treu: { type: "boolean" }, grund: { type: "string" } } },
+    },
+  },
+};
+
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["ok", "hint", "variants"],
+  required: ["ok", "hint", "scene", "variants"],
   properties: {
     ok: { type: "boolean" },
+    scene: { type: "string" },
     hint: { type: "string" },
     variants: {
       type: "array",
@@ -262,8 +284,35 @@ Deno.serve(async (req) => {
       if (e instanceof HttpError) return fail(e.message, e.status);
       throw e;
     }
+    // 5. Echtheitsprüfung: Entwürfe, die den Ort verändert haben (neue Wände, Straße überbaut, anderer Blickwinkel), aussortieren
+    let shown = variants;
+    if (before && !nophoto && variants.length > 1) {
+      try {
+        const verdict = await anthropic.beta.messages.create({
+          model: "claude-opus-5-5",
+          max_tokens: 1500,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system: FAITH,
+          output_config: { effort: "low", format: { type: "json_schema", schema: FAITH_SCHEMA } },
+          messages: [{ role: "user", content: [
+            { type: "text", text: `Wunsch: ${wish}\nOriginal:` },
+            { type: "image", source: { type: "url", url: before } },
+            ...variants.flatMap((v, k) => [{ type: "text" as const, text: `Entwurf ${k + 1}:` }, { type: "image" as const, source: { type: "url" as const, url: v.url } }]),
+          ] }],
+        });
+        const t = verdict.content.find((c) => c.type === "text");
+        if (t && t.type === "text") {
+          const r = JSON.parse(t.text);
+          const good = new Set((r.entwuerfe || []).filter((e: { nr: number; treu: boolean }) => e.treu).map((e: { nr: number }) => e.nr - 1));
+          const keep = variants.filter((_, k) => good.has(k));
+          console.log("Echtheit", JSON.stringify(r.entwuerfe || []));
+          if (keep.length) shown = keep;
+        }
+      } catch (e) { console.error("Echtheitsprüfung", e); }
+    }
     await db.from("vision_jobs").update({ status: "fertig" }).eq("id", job);
-    return json({ before, after: variants[0].url, variants, bereinigt });
+    return json({ before, after: shown[0].url, variants: shown, bereinigt, aussortiert: variants.length - shown.length });
   } catch (err) {
     console.error("foto-ki", err);
     return fail("Da ist etwas schiefgelaufen. Versuch es nochmal.", 500);

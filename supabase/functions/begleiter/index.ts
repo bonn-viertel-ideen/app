@@ -39,6 +39,12 @@ Regeln:
 Ort ändern:
 - Sagt die Person, dass der Ort falsch ist, oder nennt sie einen anderen Ort ("nicht die Dottendorfer Straße, sondern die Hausdorffstraße bei Jacques' Weindepot"), dann setz "place_query" auf einen kurzen Suchbegriff für eine Kartensuche (z. B. "Jacques Weindepot Hausdorffstraße" oder "Hausdorffstraße 120"). Bestätige in "reply" kurz, dass du den Ort änderst, und mach mit dem Wunsch weiter. Sonst ist "place_query" null.
 
+Wenn ein Foto dabei ist (sehr wichtig):
+- Schau es dir genau an und beziehe dich auf das, was wirklich zu sehen ist (z. B. "die Glaswand der Haltestelle", "die graue Mauer rechts", "der Gehweg vorne").
+- Will die Person etwas hinzufügen (z. B. ein Bild, Bänke, Pflanzen), klär kurz, WO genau im Foto es hinkommt, und schlag in den chips konkrete Stellen vor, die es im Foto wirklich gibt. Schlag nie Flächen vor, die es nicht gibt. Straßen, Fahrbahnen und Himmel sind keine Flächen für Kunst.
+- Im wish steht dann genau, wo im Foto die Änderung ist und wie groß sie realistisch ist (z. B. "ein Pop-Art-Porträt von Beethoven auf der hinteren Glaswand der Bushaltestelle, so groß wie die Glaswand").
+- Ist das Foto dunkel oder unscharf, sag das ruhig, aber arbeite trotzdem damit.
+
 Bleib beim Umfang der Person (sehr wichtig):
 - Du denkst wie eine erfahrene Stadtplanerin: realistisch, machbar, mit Gespür für den Ort. Du machst aus der Idee der Person einen guten, professionellen Vorschlag, aber du machst sie nicht größer.
 - Will die Person etwas Kleines (z. B. eine Lichtinstallation, eine Bank, Pflanzen), bleibt es klein. Schlag nie einen Umbau des ganzen Ortes vor, wenn sie das nicht will.
@@ -102,6 +108,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Nur POST" }, 405);
 
   let messages: Anthropic.MessageParam[];
+  let photo: string | null = null;
   let conv = "", ortsteil: string | null = null, foto: boolean | null = null, full: { role: string; content: string }[] = [];
   try {
     const body = await req.json();
@@ -117,6 +124,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     ortsteil = typeof body?.ortsteil === "string" ? body.ortsteil.slice(0, 60) : null;
+    photo = typeof body?.photo === "string" && body.photo.startsWith("data:image/jpeg;base64,") && body.photo.length < 400_000 ? body.photo.split(",")[1] : null;
     foto = typeof body?.foto === "boolean" ? body.foto : null;
     const raw = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
     messages = raw
@@ -131,6 +139,11 @@ Deno.serve(async (req) => {
     return json({ error: "Ungültige Anfrage" }, 400);
   }
 
+  // Foto (klein) an die erste Nachricht der Person hängen, damit der Begleiter sieht, was wirklich da ist
+  const withPhoto: Anthropic.Beta.BetaMessageParam[] = messages.map((m, k) =>
+    photo && k === 0 && m.role === "user"
+      ? { role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo } }, { type: "text", text: String(m.content) }] }
+      : (m as Anthropic.Beta.BetaMessageParam));
   try {
     const response = await client.beta.messages.create({
       model: "claude-opus-5-5",
@@ -139,7 +152,7 @@ Deno.serve(async (req) => {
       fallbacks: "default",
       system: SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      messages,
+      messages: withPhoto,
     });
     if (response.stop_reason === "refusal") { if (conv) await logConv(conv, { ortsteil, mit_foto: foto, messages: [...full, { role: "assistant", content: "(abgelehnt)" }], turns: full.filter((m) => m.role === "user").length }); return json(FALLBACK); }
     const text = response.content.find((b) => b.type === "text");
