@@ -2,6 +2,8 @@
 // Mit Foto: Foto speichern → Claude formuliert den Wunsch als Bildanweisung → FLUX.2 [pro] (Black Forest Labs, EU-Server)
 // bearbeitet das Foto → Ergebnis speichern → beide Adressen zurück an die App.
 // Ohne Foto: Claude beschreibt aus Wunsch und Ort eine ganze Szene, FLUX.2 malt sie neu.
+// Datenschutz: Claude prüft jedes hochgeladene Foto auf Personen und Kennzeichen. Sind welche zu sehen,
+// entfernt FLUX.2 sie, Claude prüft nochmal, und nur die bereinigte Fassung wird gespeichert.
 // Secrets (Edge Functions → Secrets): ANTHROPIC_API_KEY, BFL_API_KEY. SUPABASE_URL und
 // SUPABASE_SERVICE_ROLE_KEY stellt Supabase selbst bereit.
 // Kostenbremse: höchstens PRO_GERAET Aufträge pro Gerät und GESAMT Aufträge insgesamt in 24 Stunden.
@@ -23,13 +25,14 @@ The wish is the brief. Respect its scope strictly:
 - Add or change only what the person asked for. If they want a light installation, add lighting and nothing else. If they want two benches, add two benches.
 - Never redesign the whole place. Never remove, move or replace buildings, roofs, canopies, tracks, roads, platforms, stops, signs, trees or walls unless the wish says so.
 - Prefer small, buildable, affordable interventions a German city could realistically carry out, with real materials and correct scale.
-- Professional quality: tasteful, well placed, fitting the existing architecture. No fantasy, no futuristic or utopian look, no crowds.
+- Professional quality: tasteful, well placed, fitting the existing architecture. No fantasy, no futuristic or utopian look.
+- Never add people, and never show readable licence plates.
 
 Each instruction (English, at most 80 words):
 - starts with "Edit this photo:" and describes precisely what to add and where (left, right, foreground, along the wall …);
 - names 2–4 concrete existing elements you see that must stay exactly as they are (for example "keep the station canopy on the left, the tram tracks and the grey paving unchanged");
 - says to keep the same camera position, perspective and light;
-- ends with: "Photorealistic, no text, no logos."
+- ends with: "No people, no readable licence plates. Photorealistic, no text, no logos."
 
 Write N variants (N is given in the input). They are different design directions within the same scope, so the person can choose. Variant 1 follows the person's words most literally. For example, for "Lichtinstallation": warm string lights across the walkway / slim coloured light columns along the edge / illuminated lines in the ground.
 For each variant also write label (German, 2 to 4 words) and note (German, one short sentence, what makes this variant different).
@@ -37,6 +40,35 @@ For each variant also write label (German, 2 to 4 words) and note (German, one s
 If there is no photo (the input says "Kein Foto"), write instead full scene descriptions (at most 90 words) of a realistic street-level view of the named place in Bonn, Germany, eye-level camera, showing only the wished changes; end the same way.
 If the input says "Änderung am Bild", the image is an earlier visualisation and the wish is feedback on it (for example "it is a busy main road", "fewer benches", "more colourful"). Write exactly one variant that keeps the image as it is and applies only the requested change.
 Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string and variants has exactly N entries.`;
+
+const CHECK = `You check a photo before it is published on a public website. Answer two questions:
+personen: is any person visible in the photo, even small, in the background, partly visible or blurry (faces, bodies, people in cars, people on posters do not count)?
+kennzeichen: is any vehicle licence plate visible whose characters could be read, even partly?
+Be careful and rather say true when unsure.`;
+const CHECK_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["personen", "kennzeichen"],
+  properties: { personen: { type: "boolean" }, kennzeichen: { type: "boolean" } },
+};
+const CLEAN = "Edit this photo: remove every person completely, including people in the background and partly visible people, and fill those areas naturally with the surrounding background. Replace the characters on every vehicle licence plate with a plain blank plate so nothing can be read. Change nothing else: same camera position, perspective, light, colours, buildings, vehicles and objects. Photorealistic, no text, no logos.";
+const NICHT_BEREINIGT = "Auf dem Foto sind Personen oder Autokennzeichen zu sehen, die wir nicht sicher entfernen konnten. Bitte mach ein Foto ohne Personen und Kennzeichen.";
+type ImgSrc = { type: "base64"; media_type: "image/jpeg"; data: string } | { type: "url"; url: string };
+async function checkPhoto(source: ImgSrc): Promise<{ personen: boolean; kennzeichen: boolean }> {
+  const msg = await anthropic.beta.messages.create({
+    model: "claude-opus-5-5",
+    max_tokens: 1000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: CHECK,
+    output_config: { effort: "low", format: { type: "json_schema", schema: CHECK_SCHEMA } },
+    messages: [{ role: "user", content: [{ type: "image", source }, { type: "text", text: "Prüfe dieses Foto." }] }],
+  });
+  const t = msg.content.find((c) => c.type === "text");
+  if (msg.stop_reason === "refusal" || !t || t.type !== "text") return { personen: true, kennzeichen: true };
+  try { const r = JSON.parse(t.text); return { personen: !!r.personen, kennzeichen: !!r.kennzeichen }; }
+  catch { return { personen: true, kennzeichen: true }; }
+}
 
 const SCHEMA = {
   type: "object",
@@ -113,10 +145,54 @@ Deno.serve(async (req) => {
   try {
     // 1. Foto speichern (beim zweiten Versuch mit demselben Foto wiederverwenden)
     if (edit && !before) return fail("Das Bild zum Ändern fehlt.", 400);
+    const key = Deno.env.get("BFL_API_KEY")!;
+    const paintOne = async (prompt: string, nr: number, input: string | null = before, path?: string): Promise<string> => {
+      const start = await fetch(BFL, {
+        method: "POST",
+        headers: { "x-key": key, accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, ...(input ? { input_image: input } : {}), width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
+      });
+      if (start.status === 402) { console.error("BFL: Guthaben leer"); throw new HttpError("Die Foto-KI macht gerade Pause. Versuch es später nochmal.", 503); }
+      if (!start.ok) { console.error("BFL Start", start.status, await start.text()); throw new HttpError("Die Foto-KI ist gerade nicht erreichbar.", 502); }
+      const { polling_url } = await start.json();
+      let sample = "";
+      for (let i = 0; i < 120 && !sample; i++) {
+        await sleep(1000);
+        const p = await fetch(polling_url, { headers: { "x-key": key, accept: "application/json" } });
+        if (!p.ok) continue;
+        const r = await p.json();
+        if (r.status === "Ready") sample = r.result?.sample;
+        else if (r.status === "Request Moderated" || r.status === "Content Moderated") throw new HttpError("Das Bild wurde vom Sicherheitsfilter gestoppt. Bitte keine Personen oder Kennzeichen und einen anderen Wunsch probieren.", 422);
+        else if (r.status === "Error" || r.status === "Failed" || r.status === "Task not found") { console.error("BFL", r); throw new HttpError("Das Bild ist leider nichts geworden. Nochmal?", 502); }
+      }
+      if (!sample) throw new HttpError("Das dauert gerade zu lange. Versuch es gleich nochmal.", 504);
+      // 4. Ergebnis sofort sichern (BFL-Links laufen nach 10 Minuten ab)
+      const out = new Uint8Array(await (await fetch(sample)).arrayBuffer());
+      return await upload(path || `${job}/nachher${nr ? "-" + (nr + 1) : ""}.jpg`, out);
+    };
+    // Datenschutz: Personen und Kennzeichen dürfen nicht veröffentlicht werden. Das Original wird nie gespeichert.
+    let bereinigt = false;
     if (!before && !nophoto) {
-      const bytes = Uint8Array.from(atob(image.split(",")[1]), (c) => c.charCodeAt(0));
+      const b64 = image.split(",")[1];
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       if (bytes.length > 3_000_000) return fail("Das Foto ist zu groß.", 413);
-      before = await upload(`${job}/vorher.jpg`, bytes);
+      const found = await checkPhoto({ type: "base64", media_type: "image/jpeg", data: b64 });
+      if (found.personen || found.kennzeichen) {
+        try {
+          before = await paintOne(CLEAN, -1, b64, `${job}/vorher.jpg`);
+        } catch (e) {
+          console.error("Bereinigen", e);
+          return fail(NICHT_BEREINIGT, 422);
+        }
+        const again = await checkPhoto({ type: "url", url: before });
+        if (again.personen || again.kennzeichen) {
+          await db.storage.from("fotos").remove([`${job}/vorher.jpg`]);
+          return fail(NICHT_BEREINIGT, 422);
+        }
+        bereinigt = true;
+      } else {
+        before = await upload(`${job}/vorher.jpg`, bytes);
+      }
     }
 
     // 2. Wunsch als Bildanweisung formulieren
@@ -143,31 +219,6 @@ Deno.serve(async (req) => {
     if (!plans.length) return fail("Das Bild ist leider nichts geworden. Nochmal?", 502);
 
     // 3. Varianten parallel malen lassen
-    const key = Deno.env.get("BFL_API_KEY")!;
-    const paintOne = async (prompt: string, nr: number): Promise<string> => {
-      const start = await fetch(BFL, {
-        method: "POST",
-        headers: { "x-key": key, accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, ...(before ? { input_image: before } : {}), width: w, height: h, output_format: "jpeg", safety_tolerance: 2, user: job }),
-      });
-      if (start.status === 402) { console.error("BFL: Guthaben leer"); throw new HttpError("Die Foto-KI macht gerade Pause. Versuch es später nochmal.", 503); }
-      if (!start.ok) { console.error("BFL Start", start.status, await start.text()); throw new HttpError("Die Foto-KI ist gerade nicht erreichbar.", 502); }
-      const { polling_url } = await start.json();
-      let sample = "";
-      for (let i = 0; i < 120 && !sample; i++) {
-        await sleep(1000);
-        const p = await fetch(polling_url, { headers: { "x-key": key, accept: "application/json" } });
-        if (!p.ok) continue;
-        const r = await p.json();
-        if (r.status === "Ready") sample = r.result?.sample;
-        else if (r.status === "Request Moderated" || r.status === "Content Moderated") throw new HttpError("Das Bild wurde vom Sicherheitsfilter gestoppt. Bitte keine Personen oder Kennzeichen und einen anderen Wunsch probieren.", 422);
-        else if (r.status === "Error" || r.status === "Failed" || r.status === "Task not found") { console.error("BFL", r); throw new HttpError("Das Bild ist leider nichts geworden. Nochmal?", 502); }
-      }
-      if (!sample) throw new HttpError("Das dauert gerade zu lange. Versuch es gleich nochmal.", 504);
-      // 4. Ergebnis sofort sichern (BFL-Links laufen nach 10 Minuten ab)
-      const out = new Uint8Array(await (await fetch(sample)).arrayBuffer());
-      return await upload(`${job}/nachher${nr ? "-" + (nr + 1) : ""}.jpg`, out);
-    };
     const results = await Promise.allSettled(plans.map((v: { prompt: string }, k: number) => paintOne(v.prompt, k)));
     const variants = results
       .map((r, k) => r.status === "fulfilled" ? { url: r.value, label: String(plans[k].label || "").slice(0, 40), note: String(plans[k].note || "").slice(0, 160) } : null)
@@ -178,7 +229,7 @@ Deno.serve(async (req) => {
       throw e;
     }
     await db.from("vision_jobs").update({ status: "fertig" }).eq("id", job);
-    return json({ before, after: variants[0].url, variants });
+    return json({ before, after: variants[0].url, variants, bereinigt });
   } catch (err) {
     console.error("foto-ki", err);
     return fail("Da ist etwas schiefgelaufen. Versuch es nochmal.", 500);
