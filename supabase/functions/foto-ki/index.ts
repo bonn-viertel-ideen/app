@@ -209,7 +209,7 @@ Deno.serve(async (req) => {
       if (!start.ok) { console.error("BFL Start", start.status, await start.text()); throw new HttpError("Die Foto-KI ist gerade nicht erreichbar.", 502); }
       const { polling_url } = await start.json();
       let sample = "";
-      for (let i = 0; i < 120 && !sample; i++) {
+      for (let i = 0; i < 75 && !sample; i++) {
         await sleep(1000);
         const p = await fetch(polling_url, { headers: { "x-key": key, accept: "application/json" } });
         if (!p.ok) continue;
