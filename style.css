@@ -565,3 +565,21 @@ details.nofoto .note{margin:0 0 10px}
 .vv.on{border-color:var(--pri);box-shadow:0 0 0 3px light-dark(rgba(14,100,112,.25),rgba(198,244,50,.45))}
 .vv.on span{background:var(--pri);color:#fff}
 #vvar-note{margin:6px 0 0}
+/* Willkommen beim ersten Besuch */
+.welcome{position:absolute;inset:0;z-index:60;background:var(--deep);color:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.welcome[hidden]{display:none}
+.wl-in{max-width:520px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top,0px)) 22px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;min-height:100%;box-sizing:border-box}
+.wl-brand{display:flex;align-items:center;gap:10px;font-size:17px}.wl-logo{width:34px;height:34px}
+.wl-beta{margin-left:auto;background:rgba(255,255,255,.14);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+.welcome h1{font-size:32px;line-height:1.1;margin:26px 0 10px}
+.wl-lead{font-size:17px;line-height:1.45;margin:0 0 18px;color:rgba(255,255,255,.88)}
+.wl-steps{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:10px}
+.wl-steps li{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.35;color:rgba(255,255,255,.85)}
+.wl-steps li span{font-size:22px;line-height:1}.wl-steps b{display:block;color:#fff}
+.wl-mission{font-size:15px;line-height:1.45;margin:0 0 8px;border-left:3px solid var(--neon);padding-left:12px}
+.wl-mission b{color:var(--neon)}
+.wl-note{font-size:13px;color:rgba(255,255,255,.65);margin:0 0 18px}
+.welcome .btn{width:100%;margin:0 0 10px;flex:none}
+.welcome .btn.sec{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
+.welcome .btn:first-of-type{margin-top:auto}
+.welcome .btn.main{background:var(--neon);color:#0b3c46}

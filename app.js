@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261217c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -456,8 +456,8 @@ function render3(){
   const v=W.vision,cmp=!!(v&&W.before);
   $('v-img').hidden=!v;if(v&&$('v-img').getAttribute('src')!==v)$('v-img').src=v;
   $('vclip').hidden=!cmp;if(cmp&&$('v-before').getAttribute('src')!==W.before)$('v-before').src=W.before;
-  $('vcmp').hidden=!cmp;$('v-lbl').hidden=!v;$('v-lbl').textContent=W.photo?'KI-Vision':'Freie Skizze, nicht der echte Ort';$('v-lbl').classList.toggle('skizze',!W.photo);
-  $('vempty').hidden=!!(v||W.gen);$('vempty').textContent=W.photo?'Hier erscheint gleich dein Ort als KI-Vision.':'Hier erscheint gleich dein Bild.';
+  $('vcmp').hidden=!cmp;$('v-lbl').hidden=!v;$('v-lbl').textContent=W.photo?'KI-Entwurf':'Freie Skizze, nicht der echte Ort';$('v-lbl').classList.toggle('skizze',!W.photo);
+  $('vempty').hidden=!!(v||W.gen);$('vempty').textContent=W.photo?'Hier erscheint gleich dein Ort als KI-Entwurf.':'Hier erscheint gleich dein Bild.';
   if(!v&&W.photo&&!W.gen){$('vempty').style.backgroundImage=`url("${W.photo}")`;$('vempty').classList.add('ph')}else{$('vempty').style.backgroundImage='';$('vempty').classList.remove('ph')}
   $('aiwait').hidden=!W.gen;
   const vs=W.variants||[];$('vvar').hidden=!(vs.length>1&&!W.gen);
@@ -495,7 +495,7 @@ $('w3-mic').addEventListener('click',()=>record($('w3-mic'),t=>{const a=$('w3-wi
 
 /* Schritt 4: Teilen */
 function render4(){
-  $('w4-prev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="Deine KI-Vision"><span class="kib">${W.photo?'KI-Vision':'Freie Skizze'}</span>`
+  $('w4-prev').innerHTML=W.vision?`<img src="${esc(W.vision)}" alt="Dein KI-Entwurf"><span class="kib">${W.photo?'KI-Entwurf':'Freie Skizze'}</span>`
     :'<div class="w4none">Ohne Bild. Du kannst später bei deiner Idee ein Foto nachreichen, dann malt die KI deinen echten Ort.</div>';
   if(!$('w-title').value)$('w-title').value=W.title||'';
   if(!$('w-text').value)$('w-text').value=W.text||'';
@@ -600,7 +600,7 @@ async function shareCard(i,fmt){const W0=1080,H0=fmt==='story'?1920:1350,cv=docu
   if(!i){try{vis=await loadImg('og.jpg')}catch(e){}}
   if(vis){cover(c,vis,0,top,W0,ih);
     if(i&&ph){const pw=330,phh=250,px=40,py=top+40;c.fillStyle='#fff';c.fillRect(px-6,py-6,pw+12,phh+12);cover(c,ph,px,py,pw,phh);pill(c,'Heute',px+12,py+phh-58,'#ffffff',deep,26)}
-    if(i)pill(c,i.photo_url?'So könnte es aussehen · KI-Vision':'Freie KI-Skizze',40,top+ih-90,neon,deep,30)}
+    if(i)pill(c,i.photo_url?'Mögliche Umsetzung · KI-Entwurf':'Freie KI-Skizze',40,top+ih-90,neon,deep,30)}
   else{const g=c.createLinearGradient(0,top,W0,top+ih);g.addColorStop(0,'#0e6470');g.addColorStop(1,'#12262b');c.fillStyle=g;c.fillRect(0,top,W0,ih);
     c.fillStyle='rgba(198,244,50,.9)';c.font=`900 260px ${F}`;c.fillText('“',60,top+300);c.fillStyle='#fff';c.font=`800 64px ${F}`;wrapText(c,i?(i.body||'Eine Idee aus der Nachbarschaft.'):'',90,top+380,W0-180,80,4)}
   let y=top+ih+70;
@@ -740,7 +740,7 @@ function openAntrag(i){const l=loc(i);track('antrag_geoeffnet',{eingereicht:!!i.
 
 /* ================= Board ================= */
 function card(i){const l=loc(i);
-  return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Vision</span>':''}</div><h3>${esc(i.title)}</h3>
+  return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Entwurf</span>':''}</div><h3>${esc(i.title)}</h3>
   <div class="meta"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
   <span class="tags" style="margin:0 0 0 auto"><span>${esc(i.category||catOf(i.needs||[],i.items||[]))}</span></span>${me.mine.includes(i.id)?`<button class="cshare" data-share="${esc(i.id)}" data-src="karte_eigene" aria-label="Teilen">${SHIC}</button>`:''}</div></article>`}
@@ -820,8 +820,8 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   const shl=own?(i.vision_url?'Mein Bild teilen':'Meine Idee teilen'):(i.vision_url?'Bild teilen':'Idee teilen');
   $('detail').innerHTML=`<div class="dt"><div class="bigwrap">${i.vision_url?`<button class="shpill onimg" data-share="${esc(i.id)}" data-src="detail_bild">${SHIC}Teilen</button>`:''}<div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div></div>
-  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Vision</span><span>Heute</span></div></div>':''}
-  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links eine KI-Vision: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
+  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Entwurf</span><span>Heute</span></div></div>':''}
+  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
@@ -922,10 +922,18 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217b';
+const APPV='20261217c';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
+$('in-ver').textContent='Version '+APPV;
+// Willkommen: beim ersten Besuch erklären, worum es geht (wegklickbar, über „So geht's“ wieder aufrufbar)
+function showWelcome(via){$('welcome').hidden=false;track('willkommen_gezeigt',{via})}
+function closeWelcome(aktion){$('welcome').hidden=true;if(!me.intro){me.intro=1;save()}track('willkommen_geschlossen',{aktion})}
+$('wl-go').addEventListener('click',()=>{closeWelcome('idee_starten');if(!location.hash.startsWith('#idee-'))startIdea(null)});
+$('wl-x').addEventListener('click',()=>closeWelcome('umschauen'));
+$('in-intro').addEventListener('click',()=>{closeSheets();showWelcome('info')});
+if(!me.intro)showWelcome('erster_besuch');
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});

@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261217b">
+<link rel="stylesheet" href="style.css?v=20261217c">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -168,13 +168,13 @@
         <!-- Schritt 3: KI-Bild -->
         <div class="step" id="w3">
           <div class="vstage" id="vstage">
-            <img id="v-img" alt="KI-Vision: so könnte der Ort aussehen" hidden>
+            <img id="v-img" alt="KI-Entwurf: so könnte der Ort aussehen" hidden>
             <div class="vclip" id="vclip" hidden><img id="v-before" alt="Dein Foto, wie es heute aussieht"></div>
-            <span class="vlbl" id="v-lbl" hidden>KI-Vision</span>
+            <span class="vlbl" id="v-lbl" hidden>KI-Entwurf</span>
             <div class="aiwait" id="aiwait" hidden><b class="spin"></b><span id="aiwait-t">Die KI malt …</span><small id="aiwait-s">Das dauert etwa 30 Sekunden.</small></div>
             <div class="vempty" id="vempty">Hier erscheint gleich dein Bild.</div>
           </div>
-          <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Vision vergleichen"><div><span>← Heute</span><span>KI-Vision →</span></div></div>
+          <div class="vcmp" id="vcmp" hidden><input type="range" id="cmpr" min="0" max="100" value="50" aria-label="Heute und KI-Entwurf vergleichen"><div><span>← Heute</span><span>KI-Entwurf →</span></div></div>
           <div class="vvar" id="vvar" hidden><p class="f">Drei Vorschläge: Welche Richtung gefällt dir?</p><div class="vvar-row" id="vvar-row"></div><p class="note" id="vvar-note"></p></div>
           <div class="msgbox err" id="w3-err" hidden></div>
           <div class="fix" id="w3-wishbox" hidden>
@@ -255,6 +255,23 @@
       <button data-go="feedback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/><path d="M9 10.5h6" stroke-linecap="round"/></svg>Feedback</button>
       <button data-go="meine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Meine</button>
     </nav>
+    <div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wl-t" hidden>
+      <div class="wl-in">
+        <div class="wl-brand"><svg class="wl-logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#c6f432"/><path d="M8 25V15l5-4 5 4v10z" fill="#0b3c46"/><path d="M18 25v-7l4-3 4 3v7z" fill="#0e6470"/><circle cx="25" cy="9" r="2.6" fill="#0b3c46"/></svg><b>Bau dir dein Viertel</b><span class="wl-beta">Beta</span></div>
+        <h1 id="wl-t">Was fehlt in deinem Viertel?</h1>
+        <p class="wl-lead">Die besten Ideen für Bonn haben die Menschen, die jeden Tag dort unterwegs sind. Hier hältst du deine fest und zeigst, wie es aussehen könnte.</p>
+        <ol class="wl-steps">
+          <li><span>📸</span><div><b>Foto machen</b>von einer Ecke, die mehr könnte</div></li>
+          <li><span>🎙️</span><div><b>Erzählen</b>was du dir dort wünschst, tippen oder sprechen</div></li>
+          <li><span>✨</span><div><b>Entwürfe ansehen</b>die KI zeigt drei mögliche Umsetzungen</div></li>
+          <li><span>💬</span><div><b>Unterstützung sammeln</b>Nachbarn bewerten und kommentieren deine Idee</div></li>
+        </ol>
+        <p class="wl-mission"><b>Das Ziel:</b> Ideen aus allen Vierteln bündeln, damit sie bei Politik und Verwaltung in Bonn ankommen, zum Beispiel als Bürgerantrag oder fürs Mitmachbudget.</p>
+        <p class="wl-note">Kostenlos, ohne Konto, in drei Minuten. Ein privates Bürgerprojekt, unabhängig von der Stadt Bonn.</p>
+        <button class="btn main" id="wl-go">Idee starten</button>
+        <button class="btn sec" id="wl-x">Erst mal umschauen</button>
+      </div>
+    </div>
     <div class="scrim" id="scrim"></div>
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
       <div class="grab"></div>
@@ -269,7 +286,7 @@
       </div>
       <p class="note"><b>Beta-Version:</b> ein privates Bürgerprojekt, unabhängig von der Stadt Bonn. Funktionen und Inhalte können sich noch ändern.</p>
       <p class="note">Etwas ist kaputt, z. B. ein Schlagloch oder eine defekte Laterne? Das geht am schnellsten über den <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder der Stadt Bonn</a>.</p>
-      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7">Version 15c</span></p>
+      <p class="note"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <span style="opacity:.7" id="in-ver"></span> · <button type="button" class="link" id="in-intro">Einführung nochmal zeigen</button></p>
       <div class="row"><button class="btn main" id="in-x">Alles klar</button></div>
     </div>
     <div class="sheet" id="fbsheet" role="dialog" aria-labelledby="fb-t">
@@ -333,7 +350,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261217b"></script>
-<script src="app.js?v=20261217b"></script>
+<script src="config.js?v=20261217c"></script>
+<script src="app.js?v=20261217c"></script>
 </body>
 </html>
