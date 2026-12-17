@@ -40,6 +40,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px
 .st{border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}.st0{background:#ffe3ea;color:#8a1030}.st1{background:#e3eded;color:var(--deep)}.st2{background:#fff3c4;color:#5c4400}.st3{background:var(--pri);color:#fff}
 .ans{background:var(--card);border-left:4px solid var(--pri);border-radius:10px;padding:8px 12px;margin:8px 0}.ans b{font-size:13px;color:var(--pri)}.ans small{color:var(--mute)}.ans p{margin:4px 0 0}
 .edit summary{cursor:pointer;color:var(--pri);font-weight:700;font-size:14px;margin:6px 0}
+.conv{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 8px}.conv summary{cursor:pointer;font-size:14px}.cm{margin:6px 0;font-size:14px;white-space:pre-wrap}.cm.u{background:var(--card);border-radius:10px;padding:6px 10px}.cm.a{color:var(--mute);padding:0 10px}
 .badge{background:var(--neon);color:var(--deep);border-radius:99px;padding:1px 8px;font-size:12px;font-weight:800}
 .err{color:var(--err);font-weight:700}
 h2{font-size:18px;margin:26px 0 10px}
@@ -59,7 +60,7 @@ a{color:var(--pri)}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
     <button type="submit" class="main" style="width:100%">Anmelden</button>
     <p class="err" id="lerr"></p>
-    <p style="font-size:12px;color:var(--mute)">Version 4</p>
+    <p style="font-size:12px;color:var(--mute)">Version 5</p>
   </form>
 </main>
 <script src="config.js"></script>
@@ -101,14 +102,19 @@ function render(){const s=D.stats;
     <p style="font-size:14px;color:var(--mute);margin:-6px 0 14px">${byKind}</p>
     <div class="tabs">${[['offen','Neu, ohne Antwort'],['arbeit','Beantwortet / in Arbeit'],['fertig','Umgesetzt'],['kontakt','Mit Kontaktwunsch'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n} <span class="badge">${cnt(k)}</span></button>`).join('')}<button data-reload style="margin-left:auto">↻ Neu laden</button></div>
     ${list.map(f=>`<div class="fb${f.hidden?' hid':''}" data-id="${f.id}">
-      <div class="top"><span class="kind">${KIND[f.kind]||f.kind}</span><span class="st st${f.status}">${ST[f.status]||'Neu'}</span><span class="votes">👍 ${f.votes}</span><span>${esc(f.name||'Anonym')}</span><span>${date(f.created_at)}</span></div>
+      <div class="top"><span class="kind">${KIND[f.kind]||f.kind}</span><span class="st st${f.status}">${ST[f.status]||'Neu'}</span><span class="votes" title="So viele andere haben in der App „Ich auch“ gedrückt">👍 ${f.votes} ${f.votes===1?'Unterstützung':'Unterstützungen'}</span><span>${esc(f.name||'Anonym')}</span><span>${date(f.created_at)}</span></div>
       <p>${esc(f.body)}</p>
       ${f.contact?`<div class="contact">✉️ <b>${esc(f.contact.email)}</b> · ${[f.contact.wants_updates?'möchte informiert werden':'',f.contact.wants_contact?'darf kontaktiert werden':''].filter(Boolean).join(', ')} · <a href="${mailto(f)}">E-Mail schreiben</a></div>`:''}
-      ${f.answer?`<div class="ans"><b>✓ Deine Antwort</b> <small>${f.answered_at?'· '+date(f.answered_at):''} · öffentlich in der App sichtbar</small><p>${esc(f.answer)}</p></div>`:''}
+      ${f.answer?`<div class="ans"><b>✓ Deine Antwort</b> <small>${f.answered_at?'· '+date(f.answered_at):''} · steht in der App unter dem Feedback · <a href="./#feedback" target="_blank">So sieht es in der App aus ↗</a></small><p>${esc(f.answer)}</p></div>`:''}
       ${f.answer?'<details class="edit"><summary>Antwort oder Status ändern</summary>':''}
       <textarea data-ans placeholder="Öffentliche Antwort (erscheint unter dem Feedback in der App)">${esc(f.answer||'')}</textarea>
       <div class="row"><select data-st>${ST.map((n,i)=>`<option value="${i}"${f.status===i?' selected':''}>${n}</option>`).join('')}</select>
         <button class="main" data-save>Speichern</button><button class="sec" data-hide>${f.hidden?'Wieder einblenden':'Ausblenden'}</button><span class="ok" data-ok></span></div>${f.answer?'</details>':''}</div>`).join('')||'<p>Hier ist gerade nichts.</p>'}
+    <h2>Gespräche mit dem Begleiter <small style="font-weight:400;font-size:14px;color:var(--mute)">anonym, werden nach 90 Tagen gelöscht</small></h2>
+    ${(D.gespraeche||[]).length?`<p style="font-size:14px;color:var(--mute);margin:-4px 0 10px">${D.gespraeche.length} Gespräche · ${D.gespraeche.filter(g=>g.bild).length} mit Bild · ${D.gespraeche.filter(g=>g.veroeffentlicht).length} veröffentlicht · ${D.gespraeche.filter(g=>!g.idee_vorgeschlagen).length} ohne fertige Idee abgebrochen</p>`:''}
+    ${(D.gespraeche||[]).map(g=>`<details class="conv"><summary><b>${esc(g.ortsteil||'Ort unbekannt')}</b> · ${date(g.updated_at)} · ${g.turns} ${g.turns===1?'Antwort':'Antworten'} ${g.mit_foto?'· 📷':''} ${g.veroeffentlicht?'<span class="st st3">veröffentlicht</span>':g.bild?'<span class="st st2">Bild, nicht veröffentlicht</span>':g.idee_vorgeschlagen?'<span class="st st1">Idee, kein Bild</span>':'<span class="st st0">abgebrochen</span>'}</summary>
+      ${(g.messages||[]).map(m=>`<p class="cm ${m.role==='user'?'u':'a'}"><b>${m.role==='user'?'Person':'Begleiter'}:</b> ${esc(m.content)}${m.idee?` <i>→ Idee: ${esc(m.idee)}</i>`:''}</p>`).join('')}
+      ${g.idea_id?`<p><a href="./#idee-${g.idea_id}" target="_blank">Zur veröffentlichten Idee ↗</a></p>`:''}</details>`).join('')||'<p>Noch keine gespeicherten Gespräche.</p>'}
     <h2>Neueste Ideen</h2>
     ${D.ideas.map(i=>`<div class="idea"${i.hidden?' style="opacity:.5"':''}>${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'<img alt="">'}<span><b>${esc(i.title)}</b><small>${esc(i.place_name||'')} ${esc(i.ortsteil||'')} · ${date(i.created_at)}${i.report_count?` · ⚠️ ${i.report_count}× gemeldet`:''}</small></span>
       <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button></div>`).join('')||'<p>Noch keine Ideen.</p>'}

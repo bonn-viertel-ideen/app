@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261217d',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -84,10 +84,11 @@ const api={
   async sendFeedback(f){if(!LIVE)throw new Error('Im Demo-Modus geht kein Feedback.');
     const r=await fetch(`${U}/rest/v1/rpc/submit_feedback`,{method:'POST',headers:H(),body:JSON.stringify({p_id:f.id,p_kind:f.kind,p_body:f.body,p_name:f.name||null,p_device:me.device,p_email:f.email||null,p_updates:!!f.updates,p_contact:!!f.contact})});
     if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j&&j.message&&/Heute/.test(j.message)?j.message:'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.')}},
+  convEvent(conv,event,idea){if(!LIVE||!conv)return;fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({conv,event,idea})}).catch(()=>{})},
   async voteFeedback(id){return rest('rpc/vote_feedback',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device})})},
-  async chat(messages){
+  async chat(messages,meta){
     if(!LIVE)return demoChat(messages);
-    const r=await fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({messages})});
+    const r=await fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({messages,...(meta||{})})});
     const j=await r.json().catch(()=>null);if(!j||!j.reply)throw new Error('Begleiter nicht erreichbar');return j}};
 function demoStats(i){
   const base={ratings:i.ratings||0,stars:i.stars||0,comments:(DEMO.comments[i.id]||[]).length+(me.demo.comments[i.id]||[]).length};
@@ -429,7 +430,8 @@ async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)retur
   W.chat.push({role:'user',content:text.slice(0,600)});W.sent++;W.busy=true;W.chips=[];drawChat();
   try{const msgs=W.chat.map(m=>({role:m.role,content:m.content}));
     const k=msgs.findIndex(m=>m.role==='user');msgs[k]={role:'user',content:`(Ort: ${placeText()}. ${W.photo?'Foto vorhanden':W.mode==='text'?'Kein Foto. Die Person möchte die Idee nur beschreiben, ohne Bild; erwähne kein Malen':'Kein Foto'}.) `+msgs[k].content};
-    const r=await api.chat(msgs);if(!W)return;
+    if(!W.conv)W.conv=uid();
+    const r=await api.chat(msgs,{conv:W.conv,ortsteil:W.place&&W.place.o||null,foto:!!W.photo});if(!W)return;
     let idea=null;
     if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:'',kosten:KOSTEN[r.idea.kosten]?r.idea.kosten:null,folgekosten:typeof r.idea.folgekosten==='boolean'?r.idea.folgekosten:null}}
     W.chat.push({role:'assistant',content:r.reply,idea});W.chips=(r.chips||[]).slice(0,4);
@@ -480,7 +482,7 @@ async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim
       :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
     if(fix){W.vision=r.after;if(W.variants&&W.variants[W.vi])W.variants[W.vi].url=r.after;$('w3-fb').value='';toast('Bild angepasst')}
-    else{W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
+    else{api.convEvent(W.conv,'bild');W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
     $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,varianten:fix?1:(W.variants||[]).length,sekunden:Math.round((Date.now()-t1)/1000)})}
   catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
@@ -524,7 +526,7 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
   const idea={id:uid(),title,body:$('w-text').value.trim(),needs,who:[...W.who],category:W.category||catOf(needs,[]),
     lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null,kosten:W.kosten||null,folgekosten:W.kosten?!!W.folge:null};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
-  try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;
+  try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;api.convEvent(W.conv,'veroeffentlicht',idea.id);
     track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,art:idea.photo_url?'foto':(idea.vision_url?'skizze':'nur_text'),kategorie:idea.category,kosten:idea.kosten||'keine',mitmachbudget:mmbOk(idea)===true,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
     $('okprev').innerHTML=W.vision?`<button class="imgshare" data-share="${esc(idea.id)}" data-src="erfolg_bild" aria-label="Bild teilen"><img src="${esc(W.vision)}" alt=""><span class="shpill">${SHIC}Teilen</span></button>`:'';$('ok-share-t').textContent=W.vision?'Mein Bild teilen':'Meine Idee teilen';$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
@@ -922,7 +924,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217c';
+const APPV='20261217d';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

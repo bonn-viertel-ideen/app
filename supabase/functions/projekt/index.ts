@@ -37,11 +37,12 @@ Deno.serve(async (req) => {
 
   if (req.method === "GET") {
     const week = new Date(Date.now() - 7 * 864e5).toISOString();
-    const [fb, votes, contacts, ideas] = await Promise.all([
+    const [fb, votes, contacts, ideas, convs] = await Promise.all([
       db.from("feedback").select("*").order("created_at", { ascending: false }).limit(500),
       db.from("feedback_votes").select("feedback_id"),
       db.from("feedback_contact").select("*"),
       db.from("ideas").select("id,created_at,title,ortsteil,place_name,vision_url,hidden,report_count,example").eq("example", false).order("created_at", { ascending: false }).limit(100),
+      db.from("gespraeche").select("*").order("updated_at", { ascending: false }).limit(150),
     ]);
     if (fb.error) return json({ error: "Feedback-Tabelle fehlt: " + fb.error.message }, 500);
     const vc: Record<string, number> = {};
@@ -57,6 +58,7 @@ Deno.serve(async (req) => {
       stats,
       feedback: (fb.data || []).map((f) => ({ ...f, device: undefined, votes: vc[f.id] || 0, contact: cc[f.id] || null })),
       ideas: ideas.data || [],
+      gespraeche: convs.data || [],
     });
   }
 

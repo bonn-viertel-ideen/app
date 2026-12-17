@@ -3,8 +3,18 @@
 // einfügen, Name: begleiter. Den Schlüssel ANTHROPIC_API_KEY trägst du unter
 // Edge Functions → Secrets ein. Er steht nie im Code und nie in der App.
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const client = new Anthropic(); // liest ANTHROPIC_API_KEY aus den Secrets
+// Gespräche anonym speichern (Tabelle gespraeche, nur service_role), nach 90 Tagen löschen.
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function logConv(conv: string, row: Record<string, unknown>) {
+  try {
+    await db.from("gespraeche").upsert({ id: conv, updated_at: new Date().toISOString(), ...row });
+    if (Math.random() < 0.05) await db.from("gespraeche").delete().lt("updated_at", new Date(Date.now() - 90 * 864e5).toISOString());
+  } catch (e) { console.error("Gespräch speichern", e); }
+}
 
 const NEEDS = ["Schatten", "Grün", "Treffpunkt", "Spielen", "Sicherheit", "Ruhe", "Sitzplätze", "Kultur", "Sauberkeit", "Kunst"];
 const WHO = ["Kinder", "Familien", "Jugendliche", "Ältere", "Alle"];
@@ -92,12 +102,29 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Nur POST" }, 405);
 
   let messages: Anthropic.MessageParam[];
+  let conv = "", ortsteil: string | null = null, foto: boolean | null = null, full: { role: string; content: string }[] = [];
   try {
     const body = await req.json();
+    conv = typeof body?.conv === "string" && UUID.test(body.conv) ? body.conv : "";
+    // Ereignis zu einem Gespräch (Bild gemalt, Idee veröffentlicht), ohne KI-Aufruf
+    if (conv && typeof body?.event === "string") {
+      const up: Record<string, unknown> = {};
+      if (body.event === "bild") up.bild = true;
+      else if (body.event === "veroeffentlicht") { up.veroeffentlicht = true; if (typeof body.idea === "string" && UUID.test(body.idea)) up.idea_id = body.idea; }
+      else return json({ error: "Unbekanntes Ereignis" }, 400);
+      const { data } = await db.from("gespraeche").select("id").eq("id", conv).maybeSingle();
+      if (data) await db.from("gespraeche").update({ ...up, updated_at: new Date().toISOString() }).eq("id", conv);
+      return json({ ok: true });
+    }
+    ortsteil = typeof body?.ortsteil === "string" ? body.ortsteil.slice(0, 60) : null;
+    foto = typeof body?.foto === "boolean" ? body.foto : null;
     const raw = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
     messages = raw
       .filter((m: { role?: string; content?: unknown }) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
       .map((m: { role: "user" | "assistant"; content: string }) => ({ role: m.role, content: m.content.slice(0, 600) }));
+    full = (Array.isArray(body?.messages) ? body.messages.slice(-40) : [])
+      .filter((m: { role?: string; content?: unknown }) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+      .map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 600) }));
     while (messages.length && messages[0].role !== "user") messages.shift();
     if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Letzte Nachricht muss von der Person sein" }, 400);
   } catch {
@@ -114,11 +141,19 @@ Deno.serve(async (req) => {
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       messages,
     });
-    if (response.stop_reason === "refusal") return json(FALLBACK);
+    if (response.stop_reason === "refusal") { if (conv) await logConv(conv, { ortsteil, mit_foto: foto, messages: [...full, { role: "assistant", content: "(abgelehnt)" }], turns: full.filter((m) => m.role === "user").length }); return json(FALLBACK); }
     const text = response.content.find((b) => b.type === "text");
     if (!text || text.type !== "text") return json(FALLBACK);
     const out = JSON.parse(text.text);
     out.chips = (out.chips || []).slice(0, 4);
+    if (conv) {
+      await logConv(conv, {
+        ortsteil, mit_foto: foto,
+        messages: [...full, { role: "assistant", content: String(out.reply || "").slice(0, 800), ...(out.idea ? { idee: out.idea.title } : {}) }],
+        turns: full.filter((m) => m.role === "user").length,
+        ...(out.idea ? { idee_vorgeschlagen: true } : {}),
+      });
+    }
     return json(out);
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return json({ ...FALLBACK, reply: "Gerade reden sehr viele mit mir. Probier es gleich nochmal." }, 429);
