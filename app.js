@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217e',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261217f',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -482,7 +482,7 @@ async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim
       :await api.vision({image:W.photo&&!W.before?W.photo:null,before:W.before,nophoto:!W.photo,wish,place:placeText(),w:1024,h:768});
     if(W!==mine)return;
     if(fix){W.vision=r.after;if(W.variants&&W.variants[W.vi])W.variants[W.vi].url=r.after;$('w3-fb').value='';toast('Bild angepasst')}
-    else{api.convEvent(W.conv,'bild');if(r.bereinigt){toast('Zum Schutz haben wir Personen und Autokennzeichen aus deinem Foto entfernt.');track('foto_bereinigt')}W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
+    else{api.convEvent(W.conv,'bild');if(r.bereinigt){toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_bereinigt')}W.before=r.before||null;W.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after,label:'',note:''}];W.vi=0;W.vision=W.variants[0].url;W.paintedWish=wish}
     $('cmpr').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);track('bild_erzeugt',{modus,varianten:fix?1:(W.variants||[]).length,sekunden:Math.round((Date.now()-t1)/1000)})}
   catch(e){track('bild_fehler',{modus});if(W!==mine)return;W.err=e.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{clearInterval(tick);if(W===mine){W.gen=false;if(W.step===3)render3()}}}
@@ -655,7 +655,7 @@ async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.v
   lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
   try{const img=await loadPhoto(f);notice('Die KI malt jetzt deine Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
     const r=await api.vision({image:img,single:true,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
-    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen aus deinem Foto entfernt.');track('foto_nachgereicht',{tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
+    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_nachgereicht',{tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
     $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast('Foto ist drin, die Idee zeigt jetzt deinen echten Ort');loadIdeas()}
   catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{lateBusy=false}}
@@ -924,7 +924,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217e';
+const APPV='20261217f';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

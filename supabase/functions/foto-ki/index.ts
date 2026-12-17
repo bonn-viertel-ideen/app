@@ -2,14 +2,15 @@
 // Mit Foto: Foto speichern → Claude formuliert den Wunsch als Bildanweisung → FLUX.2 [pro] (Black Forest Labs, EU-Server)
 // bearbeitet das Foto → Ergebnis speichern → beide Adressen zurück an die App.
 // Ohne Foto: Claude beschreibt aus Wunsch und Ort eine ganze Szene, FLUX.2 malt sie neu.
-// Datenschutz: Claude prüft jedes hochgeladene Foto auf Personen und Kennzeichen. Sind welche zu sehen,
-// entfernt FLUX.2 sie, Claude prüft nochmal, und nur die bereinigte Fassung wird gespeichert.
+// Datenschutz: Claude findet auf jedem hochgeladenen Foto Personen und Kennzeichen, diese Stellen werden
+// verpixelt, Claude prüft nochmal, und nur die bereinigte Fassung wird gespeichert. Das Original nie.
 // Secrets (Edge Functions → Secrets): ANTHROPIC_API_KEY, BFL_API_KEY. SUPABASE_URL und
 // SUPABASE_SERVICE_ROLE_KEY stellt Supabase selbst bereit.
 // Kostenbremse: höchstens PRO_GERAET Aufträge pro Gerät und GESAMT Aufträge insgesamt in 24 Stunden.
 // Ein Auftrag liefert bis zu drei Varianten zur Auswahl (Anpassungen und Foto-Nachreichen: eine).
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 
 const PRO_GERAET = 8; // Aufträge pro Gerät und Tag (ein Auftrag = bis zu 3 Bilder)
 const GESAMT = 60; // Aufträge insgesamt pro Tag
@@ -41,37 +42,64 @@ If there is no photo (the input says "Kein Foto"), write instead full scene desc
 If the input says "Änderung am Bild", the image is an earlier visualisation and the wish is feedback on it (for example "it is a busy main road", "fewer benches", "more colourful"). Write exactly one variant that keeps the image as it is and applies only the requested change.
 Set ok to false if the wish is offensive, violent, sexual, about specific people, defaces property or makes no sense for a public place; then put a short, friendly German sentence in hint explaining what works instead. Otherwise hint is an empty string and variants has exactly N entries.`;
 
-const CHECK = `You check a photo before it is published on a public website. Answer two questions:
-personen: is any person visible in the photo, even small, in the background, partly visible or blurry (faces, bodies, people in cars, people on posters do not count)?
-kennzeichen: is any vehicle licence plate visible whose characters could be read, even partly?
-Be careful and rather say true when unsure.`;
-const CHECK_NACHHER = `You check an edited photo before it is published on a public website. People should have been removed and licence plates made unreadable. Answer two questions:
-personen: is there still a person whose face or appearance could identify them? Tiny, distant or blurry figures that nobody could recognise do not count, and neither do statues, mannequins or people on posters.
-kennzeichen: is there still a licence plate whose characters can actually be read?`;
+const CHECK = `You check a photo before it is published on a public website. Find every person (whole body including head, also small people in the background, people in cars or behind windows) and every vehicle licence plate in the photo.
+Return each as a box with x, y, w, h as fractions of the image width and height (0 to 1, x/y = top-left corner). Make the boxes generous so the whole person or plate is covered. Statues, mannequins and people on posters or advertisements are not persons.
+If there is none, return an empty list.`;
+const CHECK_NACHHER = `You check a photo before it is published on a public website. Some areas have already been pixelated. Is there still a person whose face or appearance could identify them, or a licence plate whose characters can actually be read?
+Pixelated areas, tiny, distant or blurry figures nobody could recognise, statues and people on posters do not count. Return each remaining one as a generous box with x, y, w, h as fractions of the image width and height (0 to 1, x/y = top-left). If there is none, return an empty list.`;
 const CHECK_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["personen", "kennzeichen"],
-  properties: { personen: { type: "boolean" }, kennzeichen: { type: "boolean" } },
+  required: ["regions"],
+  properties: {
+    regions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["art", "x", "y", "w", "h"],
+        properties: { art: { type: "string", enum: ["person", "kennzeichen"] }, x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" } },
+      },
+    },
+  },
 };
-const CLEAN = "Edit this photo: remove every person completely, including people in the background and partly visible people, and fill those areas naturally with the surrounding background. Replace the characters on every vehicle licence plate with a plain blank plate so nothing can be read. Change nothing else: same camera position, perspective, light, colours, buildings, vehicles and objects. Photorealistic, no text, no logos.";
-const NICHT_BEREINIGT = "Auf dem Foto sind Personen oder Autokennzeichen zu sehen, die wir nicht sicher entfernen konnten. Bitte mach ein Foto ohne Personen und Kennzeichen.";
-type ImgSrc = { type: "base64"; media_type: "image/jpeg"; data: string } | { type: "url"; url: string };
-async function checkPhoto(source: ImgSrc, nachher = false): Promise<{ personen: boolean; kennzeichen: boolean }> {
+const NICHT_BEREINIGT = "Auf dem Foto sind Personen oder Autokennzeichen zu sehen, die wir nicht sicher unkenntlich machen konnten. Bitte mach ein Foto ohne Personen und Kennzeichen.";
+type Region = { art: string; x: number; y: number; w: number; h: number };
+// Findet Personen und Kennzeichen. null = Prüfung nicht möglich (dann wird nichts gespeichert).
+async function findRegions(b64: string, nachher = false): Promise<Region[] | null> {
   const msg = await anthropic.beta.messages.create({
     model: "claude-opus-5-5",
-    max_tokens: 1000,
+    max_tokens: 2000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: nachher ? CHECK_NACHHER : CHECK,
-    output_config: { effort: "low", format: { type: "json_schema", schema: CHECK_SCHEMA } },
-    messages: [{ role: "user", content: [{ type: "image", source }, { type: "text", text: "Prüfe dieses Foto." }] }],
+    output_config: { effort: "medium", format: { type: "json_schema", schema: CHECK_SCHEMA } },
+    messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: "Prüfe dieses Foto." }] }],
   });
   const t = msg.content.find((c) => c.type === "text");
-  if (msg.stop_reason === "refusal" || !t || t.type !== "text") return { personen: true, kennzeichen: true };
-  try { const r = JSON.parse(t.text); return { personen: !!r.personen, kennzeichen: !!r.kennzeichen }; }
-  catch { return { personen: true, kennzeichen: true }; }
+  if (msg.stop_reason === "refusal" || !t || t.type !== "text") return null;
+  try { const r = JSON.parse(t.text); return Array.isArray(r.regions) ? r.regions : null; } catch { return null; }
 }
+// Macht die Bereiche unkenntlich (grobe Mosaik-Verpixelung mit Durchschnittsfarben, mit Rand).
+function pixelate(img: Image, regions: Region[]) {
+  const W = img.width, H = img.height, bm = img.bitmap;
+  for (const r of regions) {
+    const pad = r.art === "kennzeichen" ? 0.35 : 0.15;
+    let x0 = Math.floor((r.x - r.w * pad) * W), y0 = Math.floor((r.y - r.h * pad) * H);
+    let x1 = Math.ceil((r.x + r.w * (1 + pad)) * W), y1 = Math.ceil((r.y + r.h * (1 + pad)) * H);
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
+    if (x1 - x0 < 2 || y1 - y0 < 2) continue;
+    const bs = Math.max(6, Math.round(Math.min(x1 - x0, y1 - y0) / (r.art === "kennzeichen" ? 3 : 7)));
+    for (let by = y0; by < y1; by += bs) for (let bx = x0; bx < x1; bx += bs) {
+      const ex = Math.min(x1, bx + bs), ey = Math.min(y1, by + bs);
+      let rs = 0, gs = 0, bsum = 0, n = 0;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) { const i = (y * W + x) * 4; rs += bm[i]; gs += bm[i + 1]; bsum += bm[i + 2]; n++; }
+      rs = rs / n; gs = gs / n; bsum = bsum / n;
+      for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) { const i = (y * W + x) * 4; bm[i] = rs; bm[i + 1] = gs; bm[i + 2] = bsum; }
+    }
+  }
+}
+const b64of = (bytes: Uint8Array) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 const SCHEMA = {
   type: "object",
@@ -179,26 +207,22 @@ Deno.serve(async (req) => {
       const b64 = image.split(",")[1];
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       if (bytes.length > 3_000_000) return fail("Das Foto ist zu groß.", 413);
-      const found = await checkPhoto({ type: "base64", media_type: "image/jpeg", data: b64 });
-      if (found.personen || found.kennzeichen) {
-        // bis zu zwei Durchgänge: entfernen, nachprüfen (streng nur bei erkennbaren Personen und lesbaren Kennzeichen)
-        let input: string = b64, ok = false, grund = "";
+      // erst finden, verpixeln, dann nochmal streng nachprüfen (bis zu zwei Durchgänge)
+      let regions = await findRegions(b64);
+      if (regions === null) return json({ error: NICHT_BEREINIGT, grund: "pruefung_fehlgeschlagen" }, 422);
+      if (regions.length) {
+        let img: Image;
+        try { img = await Image.decode(bytes); } catch { return fail("Das Foto konnte nicht gelesen werden. Mach es bitte nochmal.", 400); }
+        let ok = false, grund = "";
         for (let pass = 0; pass < 2 && !ok; pass++) {
-          try {
-            before = await paintOne(CLEAN, -1, input, `${job}/vorher.jpg`);
-          } catch (e) {
-            console.error("Bereinigen", e);
-            grund = "bereinigen_fehlgeschlagen: " + (e instanceof Error ? e.message : String(e)).slice(0, 120);
-            break;
-          }
-          const again = await checkPhoto({ type: "url", url: before + "?p=" + pass }, true);
-          ok = !again.personen && !again.kennzeichen;
-          if (!ok) { grund = `noch_sichtbar: personen=${again.personen} kennzeichen=${again.kennzeichen}`; input = before + "?p=" + pass; }
+          pixelate(img, regions);
+          const jpg = await img.encodeJPEG(85);
+          const left = await findRegions(b64of(jpg), true);
+          if (left === null) { grund = "nachpruefung_fehlgeschlagen"; break; }
+          if (!left.length) { ok = true; before = await upload(`${job}/vorher.jpg`, jpg); }
+          else { regions = left; grund = `noch_sichtbar: ${left.length}`; }
         }
-        if (!ok) {
-          await db.storage.from("fotos").remove([`${job}/vorher.jpg`]);
-          return json({ error: NICHT_BEREINIGT, grund }, 422);
-        }
+        if (!ok) return json({ error: NICHT_BEREINIGT, grund }, 422);
         bereinigt = true;
       } else {
         before = await upload(`${job}/vorher.jpg`, bytes);
