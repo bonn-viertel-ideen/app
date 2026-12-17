@@ -45,6 +45,9 @@ const CHECK = `You check a photo before it is published on a public website. Ans
 personen: is any person visible in the photo, even small, in the background, partly visible or blurry (faces, bodies, people in cars, people on posters do not count)?
 kennzeichen: is any vehicle licence plate visible whose characters could be read, even partly?
 Be careful and rather say true when unsure.`;
+const CHECK_NACHHER = `You check an edited photo before it is published on a public website. People should have been removed and licence plates made unreadable. Answer two questions:
+personen: is there still a person whose face or appearance could identify them? Tiny, distant or blurry figures that nobody could recognise do not count, and neither do statues, mannequins or people on posters.
+kennzeichen: is there still a licence plate whose characters can actually be read?`;
 const CHECK_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -54,13 +57,13 @@ const CHECK_SCHEMA = {
 const CLEAN = "Edit this photo: remove every person completely, including people in the background and partly visible people, and fill those areas naturally with the surrounding background. Replace the characters on every vehicle licence plate with a plain blank plate so nothing can be read. Change nothing else: same camera position, perspective, light, colours, buildings, vehicles and objects. Photorealistic, no text, no logos.";
 const NICHT_BEREINIGT = "Auf dem Foto sind Personen oder Autokennzeichen zu sehen, die wir nicht sicher entfernen konnten. Bitte mach ein Foto ohne Personen und Kennzeichen.";
 type ImgSrc = { type: "base64"; media_type: "image/jpeg"; data: string } | { type: "url"; url: string };
-async function checkPhoto(source: ImgSrc): Promise<{ personen: boolean; kennzeichen: boolean }> {
+async function checkPhoto(source: ImgSrc, nachher = false): Promise<{ personen: boolean; kennzeichen: boolean }> {
   const msg = await anthropic.beta.messages.create({
     model: "claude-opus-5-5",
     max_tokens: 1000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: CHECK,
+    system: nachher ? CHECK_NACHHER : CHECK,
     output_config: { effort: "low", format: { type: "json_schema", schema: CHECK_SCHEMA } },
     messages: [{ role: "user", content: [{ type: "image", source }, { type: "text", text: "Prüfe dieses Foto." }] }],
   });
@@ -178,16 +181,23 @@ Deno.serve(async (req) => {
       if (bytes.length > 3_000_000) return fail("Das Foto ist zu groß.", 413);
       const found = await checkPhoto({ type: "base64", media_type: "image/jpeg", data: b64 });
       if (found.personen || found.kennzeichen) {
-        try {
-          before = await paintOne(CLEAN, -1, b64, `${job}/vorher.jpg`);
-        } catch (e) {
-          console.error("Bereinigen", e);
-          return fail(NICHT_BEREINIGT, 422);
+        // bis zu zwei Durchgänge: entfernen, nachprüfen (streng nur bei erkennbaren Personen und lesbaren Kennzeichen)
+        let input: string = b64, ok = false, grund = "";
+        for (let pass = 0; pass < 2 && !ok; pass++) {
+          try {
+            before = await paintOne(CLEAN, -1, input, `${job}/vorher.jpg`);
+          } catch (e) {
+            console.error("Bereinigen", e);
+            grund = "bereinigen_fehlgeschlagen: " + (e instanceof Error ? e.message : String(e)).slice(0, 120);
+            break;
+          }
+          const again = await checkPhoto({ type: "url", url: before + "?p=" + pass }, true);
+          ok = !again.personen && !again.kennzeichen;
+          if (!ok) { grund = `noch_sichtbar: personen=${again.personen} kennzeichen=${again.kennzeichen}`; input = before + "?p=" + pass; }
         }
-        const again = await checkPhoto({ type: "url", url: before });
-        if (again.personen || again.kennzeichen) {
+        if (!ok) {
           await db.storage.from("fotos").remove([`${job}/vorher.jpg`]);
-          return fail(NICHT_BEREINIGT, 422);
+          return json({ error: NICHT_BEREINIGT, grund }, 422);
         }
         bereinigt = true;
       } else {
