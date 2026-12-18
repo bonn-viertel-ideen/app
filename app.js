@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261218c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261218d',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -64,6 +64,7 @@ const api={
   async comment(id,name,body){
     if(LIVE)return rest('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({idea_id:id,name:name||null,body,device:me.device})});
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
+  async setImagesNachbar(id,photo,vision){return rest('rpc/set_idea_images_nachbar',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
   async setImages(id,photo,vision){return rest('rpc/set_idea_images',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
   async setKosten(id,k,f){return rest('rpc/set_idea_kosten',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_kosten:k,p_folge:f})})},
   async markAntrag(id,done){return rest('rpc/mark_antrag',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_done:done})})},
@@ -176,7 +177,7 @@ function show(n,opt={}){
   $('back').hidden=!(n==='idee'||wiz);$('logo').style.display=$('back').hidden?'':'none';
   document.querySelectorAll('#tabs [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===n));
   closeSheets();if(!opt.keepScroll)$('main').scrollTop=0;
-  if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
+  if(n==='karte'){drawMap();if(IDEAS&&IDEAS.length)checkNews()}if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
   const h=n==='idee'?'idee-'+openId:n==='neu'?'':n==='ideen'&&seg==='atlas'?'atlas':n;
   if(h&&!opt.nohash&&location.hash!=='#'+h)history.replaceState(null,'','#'+h);
   areaTick()}
@@ -659,10 +660,12 @@ function share(i,src){if(!i)return;openShare(i,src)}
 let lateBusy=false;
 async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.value='';const i=IDEAS.find(x=>x.id===openId);if(!f||!i||lateBusy)return;
   lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
-  try{const img=await loadPhoto(f);notice('Die KI malt jetzt deine Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
+  try{const img=await loadPhoto(f);notice('Die KI malt jetzt die Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
     const r=await api.vision({image:img,single:true,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
-    await api.setImages(i.id,r.before||null,r.after);i.photo_url=r.before||null;i.vision_url=r.after;if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_nachgereicht',{tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
-    $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast('Foto ist drin, die Idee zeigt jetzt deinen echten Ort');loadIdeas()}
+    const own=me.mine.includes(i.id);if(!own&&!r.before)throw new Error('Das Foto konnte nicht verwendet werden. Versuch es mit einem anderen.');
+    if(own)await api.setImages(i.id,r.before||null,r.after);else{await api.setImagesNachbar(i.id,r.before,r.after);i.foto_nachbar=true;(me.fotos=me.fotos||[]).push(i.id);save()}
+    i.photo_url=r.before||null;i.vision_url=r.after;if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_nachgereicht',{von:own?'person':'nachbarschaft',tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
+    $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast(own?'Foto ist drin, die Idee zeigt jetzt deinen echten Ort':'Danke! Dein Foto zeigt jetzt allen, wo die Idee hingehört.',3500);loadIdeas()}
   catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
   finally{lateBusy=false}}
 $('late-cam').addEventListener('change',latePhoto);$('late-lib').addEventListener('change',latePhoto);
@@ -814,8 +817,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if
 async function openIdea(id){openId=id;track('idee_angesehen',{via_link:location.hash==='#idee-'+id&&!cur});if(!IDEAS.some(i=>i.id===id))await loadIdeas();
   const i=IDEAS.find(x=>x.id===id);
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
-  show('idee');renderDetail(i);loadComments(id)}
-function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
+  const nw=watched().includes(i)?newsOf(i):null;show('idee');renderDetail(i,nw);markSeen(i);checkNews();loadComments(id)}
+function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
   const dd=t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
   const TL=[['Veröffentlicht','Die Idee ist auf der Karte und für alle sichtbar.',true],
     ['Unterstützung sammeln',i.ratings?`${i.ratings} ${i.ratings===1?'Bewertung':'Bewertungen'} bisher. Je mehr, desto mehr Gewicht.`:'Teilen und bewerten gibt der Idee Gewicht.',i.ratings>0],
@@ -824,14 +827,16 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   if(i.example)TL.splice(2,2);
   const tl=TL.map(x=>`<li class="${x[2]?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung vom Projektteam<small>${esc(i.answer)}</small></li>`:'');
   const late=own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">${i.vision_url?'Echtes Foto nachreichen':'Foto fehlt noch'}</h3><p style="margin:0 0 4px">${i.vision_url?'Das Bild ist eine freie Skizze. Mit einem Foto vom Ort malt die KI deinen echten Ort, und andere erkennen die Stelle wieder.':'Mach ein Foto von dem Ort, wenn du das nächste Mal vorbeikommst. Dann malt die KI, wie deine Idee dort aussehen könnte.'}</p>
+    <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`
+    :!own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">📸 Kommst du dort vorbei?</h3><p style="margin:0 0 4px">Diese Idee hat noch kein echtes Foto. Steuer eins bei, dann malt die KI die Idee in den echten Ort, und alle sehen, wo sie hingehört. Personen und Kennzeichen machen wir automatisch unkenntlich.</p>
     <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`:'';
   const abox=own&&!i.example?`<div class="box abox"><h3>Bei der Stadt einbringen</h3>${i.antrag_at
       ?`<p class="done">✓ Als Bürgerantrag eingereicht am ${dd(i.antrag_at)}</p><p class="note">${i.antrag_result?'Ergebnis eingetragen. Danke!':'Trag hier ein, was bei der Beratung herausgekommen ist.'}</p><button class="btn sec" id="d-antrag">${i.antrag_result?'Ergebnis ändern':'Ergebnis eintragen'}</button>`
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   const shl=own?(i.vision_url?'Mein Bild teilen':'Meine Idee teilen'):(i.vision_url?'Bild teilen':'Idee teilen');
-  $('detail').innerHTML=`<div class="dt"><div class="bigwrap">${i.vision_url?`<button class="shpill onimg" data-share="${esc(i.id)}" data-src="detail_bild">${SHIC}Teilen</button>`:''}<div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div></div>
+  $('detail').innerHTML=`${nw?`<p class="newsin">🔔 Seit deinem letzten Besuch: ${esc(nw.join(', '))}</p>`:''}<div class="dt"><div class="bigwrap">${i.vision_url?`<button class="shpill onimg" data-share="${esc(i.id)}" data-src="detail_bild">${SHIC}Teilen</button>`:''}<div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div></div>
   ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Entwurf</span><span>Heute</span></div></div>':''}
-  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
+  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.foto_nachbar?' 📸 Foto aus der Nachbarschaft.':''}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
@@ -917,9 +922,19 @@ $('fb-go').addEventListener('click',async()=>{if(fbSending)return;const body=$('
 
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
-  $('mine').innerHTML=l.length?l.map(card).join('')+'<p class="note">Welche Ideen deine sind, merkt sich nur dieses Gerät.</p>':
-  '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Mach ein Foto von einer Ecke, die dich stört, oder such einen Ort. Der Begleiter hilft dir weiter.</p><button class="btn main" id="gonew" style="margin-top:8px">Idee starten</button></div>';
-  $('mine').innerHTML+='<div class="invite"><b>Mehr Ideen, mehr Wirkung</b><p>Lad Nachbarn, Freunde oder deine Familie ein, mitzumachen. Je mehr mitmachen, desto mehr Gewicht haben die Ideen.</p><button class="btn main" id="inv-go">App weiterempfehlen</button></div>';
+  const fav=IDEAS.filter(i=>!i.example&&me.rated[i.id]&&!me.mine.includes(i.id)),news=checkNews()||[];
+  const badge=i=>{const n=newsOf(i);return n?`<p class="newsin small">🔔 ${esc(n.join(', '))}</p>`:''};
+  const noPhoto=l.filter(i=>!i.photo_url).length;
+  let h=`<div class="mehead"><h2>Meine</h2><p>Deine Ideen und die Ideen, die du unterstützt. Ein 🔔 zeigt, was sich seit deinem letzten Blick getan hat.</p></div>`;
+  h+=`<h3 class="mesec">Meine Ideen${l.length?` <small>${l.length}</small>`:''}</h3>`;
+  h+=l.length?(noPhoto?`<p class="hint">📸 ${noPhoto===1?'Eine deiner Ideen hat':`${noPhoto} deiner Ideen haben`} noch kein Foto. Mit Foto bekommen Ideen deutlich mehr Unterstützung: Idee öffnen und Foto nachreichen.</p>`:'')+l.map(i=>badge(i)+card(i)).join(''):
+    '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Mach ein Foto von einer Ecke, die dich stört, oder such einen Ort. Der Begleiter hilft dir weiter.</p><button class="btn main" id="gonew" style="margin-top:8px">Idee starten</button></div>';
+  h+=`<h3 class="mesec">Von mir unterstützt${fav.length?` <small>${fav.length}</small>`:''}</h3>`;
+  h+=fav.length?fav.map(i=>badge(i)+card(i)).join(''):'<p class="note">Wenn du eine Idee mit Sternen bewertest, landet sie hier. So siehst du, was aus ihr wird.</p>';
+  h+=`<div class="invite"><b>Per E-Mail Bescheid bekommen</b><p>Bald kannst du dich freiwillig benachrichtigen lassen, wenn sich bei deinen Ideen etwas tut. Bis dahin zeigt dir die App beim Öffnen, was neu ist.</p></div>`;
+  h+='<div class="invite"><b>Mehr Ideen, mehr Wirkung</b><p>Lad Nachbarn, Freunde oder deine Familie ein, mitzumachen. Je mehr mitmachen, desto mehr Gewicht haben die Ideen.</p><button class="btn main" id="inv-go">App weiterempfehlen</button></div>';
+  h+='<p class="note">Welche Ideen deine sind und welche du unterstützt, merkt sich nur dieses Gerät. Du brauchst kein Konto.</p>';
+  $('mine').innerHTML=h;
   $('inv-go').addEventListener('click',()=>shareApp());
   const g=$('gonew');if(g)g.addEventListener('click',()=>startIdea(null))}
 
@@ -932,7 +947,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261218c';
+const APPV='20261218d';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -947,9 +962,33 @@ if(!me.intro&&!location.hash.startsWith('#idee-'))showWelcome('erster_besuch');
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
-loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
+loadIdeas().then(()=>{route();if(cur==='karte')drawPins();checkNews()});
 // Erst die Karte zeigen, aber die Adresse (z. B. #idee-…) nicht überschreiben, damit route() sie noch öffnen kann
 show('karte',{nohash:true});
+/* ================= Neuigkeiten ================= */
+// Merkt sich pro eigener und unterstützter Idee den letzten gesehenen Stand (nur auf diesem Gerät) und zeigt, was seitdem passiert ist.
+const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0});
+function newsOf(i){const o=(me.seen||{})[i.id];if(!o)return null;const n=snap(i),own=me.mine.includes(i.id),out=[];
+  if(n.c>o.c)out.push(`${n.c-o.c} ${n.c-o.c===1?'neuer Kommentar':'neue Kommentare'}`);
+  if(own&&n.r>o.r)out.push(`${n.r-o.r} ${n.r-o.r===1?'neue Bewertung':'neue Bewertungen'}`);
+  if(n.p&&!o.p&&!(me.fotos||[]).includes(i.id))out.push(own?'ein Foto aus der Nachbarschaft':'jetzt mit Foto');
+  if(n.a!==o.a&&n.a)out.push('Antwort vom Projektteam');
+  if(n.t!==o.t&&n.t)out.push('Neues von der Politik');
+  return out.length?out:null}
+const watched=()=>IDEAS.filter(i=>!i.example&&(me.mine.includes(i.id)||me.rated[i.id]));
+function markSeen(i){if(!i)return;me.seen=me.seen||{};me.seen[i.id]=snap(i);save()}
+function checkNews(){me.seen=me.seen||{};let ch=false;const list=[];
+  watched().forEach(i=>{if(!me.seen[i.id]){me.seen[i.id]=snap(i);ch=true;return}const n=newsOf(i);if(n)list.push([i,n])});
+  if(ch)save();
+  const tab=document.querySelector('#tabs [data-go="meine"]');if(tab)tab.classList.toggle('dot',list.length>0);
+  const b=$('news');if(!b)return list;
+  if(!list.length||cur!=='karte'){b.hidden=true;return list}
+  const [i,n]=list[0],own=me.mine.includes(i.id);
+  b.innerHTML=`<button class="newsb" data-nid="${esc(i.id)}"><span class="nico">🔔</span><span><b>${own?'Neu bei deiner Idee':'Neu bei einer Idee, die du unterstützt'}</b>„${esc(i.title)}“: ${esc(n.join(', '))}${list.length>1?` <small>und bei ${list.length-1} weiteren</small>`:''}</span></button><button class="newsx" aria-label="Ausblenden">×</button>`;
+  b.hidden=false;if(!b.dataset.t){b.dataset.t=1;track('neuigkeiten_gezeigt',{anzahl:list.length,eigene:own})}
+  return list}
+document.addEventListener('click',e=>{const x=e.target.closest('.newsx');if(x){const b=$('news');watched().forEach(markSeen);b.hidden=true;checkNews();return}
+  const n=e.target.closest('[data-nid]');if(n){track('neuigkeiten_geoeffnet',{});openIdea(n.dataset.nid)}});
 }
 
 // Zeichenzähler: zeigt bei allen Textfeldern mit Höchstlänge, wie viel noch geht, und warum man nicht weitertippen kann
