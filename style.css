@@ -583,3 +583,14 @@ details.nofoto .note{margin:0 0 10px}
 .welcome .btn.sec{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
 .welcome .btn:first-of-type{margin-top:auto}
 .welcome .btn.main{background:var(--neon);color:#0b3c46}
+/* Neu-Etikett und „Zuletzt eingereicht“ auf der Karte */
+.newb{background:var(--neon);color:#0b3c46;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:800}
+.latest{margin:12px 0 4px;background:var(--card);border-radius:16px;padding:10px 12px}
+.latest[hidden]{display:none}
+.latest h3{margin:0 0 6px;font-size:15px}
+.lrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.lrow:first-of-type{border-top:0}
+.lthumb{flex:none;width:48px;height:36px;border-radius:8px;overflow:hidden;background:var(--chip);display:grid;place-items:center;font-size:18px}
+.lthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.lrow b{display:block;font-size:14px;line-height:1.25}
+.lrow small{color:var(--mute);font-size:12px}

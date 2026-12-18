@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261217g',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261218a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -135,11 +135,12 @@ function sceneSVG(idea,o={}){
   return out}
 const mini=(idea,key,photo)=>`<svg viewBox="0 0 360 270" role="img" aria-label="${esc(idea.title||'Idee')}">${sceneSVG(idea,{key,photo})}</svg>`;
 const starRow=i=>`<span class="stars"><svg viewBox="0 0 24 24"><use href="#star"/></svg>${i.ratings?i.stars.toFixed(1).replace('.',','):'neu'}<span style="font-weight:600;color:var(--mute)">${i.ratings?` (${i.ratings})`:''}</span></span>`;
+const isNew=i=>!i.example&&Date.now()-i.created_at<2*day;
 const ago=t=>{const d=Math.floor((Date.now()-t)/day);return d<=0?'heute':d===1?'gestern':`vor ${d} Tagen`};
 
 /* ================= Navigation ================= */
 const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ideen aus Bonn',idee:'Idee',meine:'Meine Ideen',feedback:'Feedback'};
-let cur='',prev='karte',sortBy='beliebt',IDEAS=[],openId=null,W=null;
+let cur='',prev='karte',sortBy='neu',IDEAS=[],openId=null,W=null;
 /* Verweildauer: welcher Bereich wie lange offen war (Wizard je Schritt) */
 let AREA='',AREA_T=0;
 let seg='liste';
@@ -286,7 +287,9 @@ function pinCard(i,el){track('pin_angetippt',{beispiel:!!i.example});hidePcard()
   $('pc-t').textContent=i.title;$('pc-d').textContent=`${l.o}${i.example?' · Beispiel':''}${i.ratings?` · ${(+i.stars).toFixed(1)} ★`:''}`;$('pcard').hidden=false}
 $('pc-go').addEventListener('click',()=>{const id=pcOpen;hidePcard();if(id)openIdea(id)});
 $('pc-x').addEventListener('click',hidePcard);
-function drawPins(){if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
+function drawLatest(){const l=IDEAS.filter(i=>!i.example).sort((a,b)=>b.created_at-a.created_at).slice(0,3);const el=$('latest');if(!el)return;
+  el.hidden=!l.length;el.innerHTML=l.length?`<h3>Zuletzt eingereicht</h3>${l.map(i=>`<button class="lrow" data-open="${esc(i.id)}"><span class="lthumb">${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'💡'}</span><span><b>${esc(i.title)}</b><small>${isNew(i)?'<span class="newb">Neu</span> ':''}${esc(loc(i).o)} · ${ago(i.created_at)}</small></span></button>`).join('')}<button class="link" id="latest-all" type="button">Alle Ideen ansehen</button>`:''}
+function drawPins(){drawLatest();if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);const el=pinEl(i);
     el.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pinCard(i,el)}});
     const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP);if(!i.example)mk.getElement().style.zIndex='2';pins.push(mk)})}
@@ -746,7 +749,7 @@ function openAntrag(i){const l=loc(i);track('antrag_geoeffnet',{eingereicht:!!i.
 /* ================= Board ================= */
 function card(i){const l=loc(i);
   return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Entwurf</span>':''}</div><h3>${esc(i.title)}</h3>
-  <div class="meta"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
+  <div class="meta">${isNew(i)?'<span class="newb">Neu</span>':''}<span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
   <span class="tags" style="margin:0 0 0 auto"><span>${esc(i.category||catOf(i.needs||[],i.items||[]))}</span></span>${me.mine.includes(i.id)?`<button class="cshare" data-share="${esc(i.id)}" data-src="karte_eigene" aria-label="Teilen">${SHIC}</button>`:''}</div></article>`}
 let cf='alle',lg='o';
@@ -792,15 +795,17 @@ async function drawFeed(){
   $('ilist').hidden=seg==='atlas';$('atlas').hidden=seg!=='atlas';$('ttl').textContent=seg==='atlas'?'Ideen-Atlas':TT.ideen;
   if(seg==='atlas'){await loadIdeas();drawAtlas();return}
   await loadIdeas();league();
-  $('sort').innerHTML=[['beliebt','Beliebt'],['neu','Neu']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('')+
+  $('sort').innerHTML=[['neu','Neueste'],['beliebt','Beliebteste'],['diskutiert','Meistdiskutiert']].map(([k,n])=>`<button class="chip${sortBy===k?' on':''}" data-o="${k}">${n}</button>`).join('')+
     ['alle',...Object.keys(CAT)].map(k=>`<button class="chip${cf===k?' on':''}" data-cf="${esc(k)}">${k==='alle'?'Alle Themen':esc(k)}</button>`).join('');
   let l=IDEAS.filter(i=>cf==='alle'||(i.category||catOf(i.needs||[],i.items||[]))===cf);
   if(sortBy==='beliebt')l.sort((a,b)=>(b.stars*Math.min(b.ratings,10))-(a.stars*Math.min(a.ratings,10))||b.ratings-a.ratings);
+  else if(sortBy==='diskutiert')l.sort((a,b)=>(b.comments||0)-(a.comments||0)||b.created_at-a.created_at);
   else l.sort((a,b)=>b.created_at-a.created_at);
   const real=l.filter(i=>!i.example),ex=l.filter(i=>i.example);
   $('feed').innerHTML=(real.map(card).join('')||'<div class="empty"><h3>Noch keine Ideen von Nachbarn</h3><p>Sei die erste Person mit einer Idee für deinen Ortsteil!</p></div>')+
     (ex.length?`<h3 class="exh">Beispielideen zum Inspirieren</h3><p class="note">Vom Projektteam angelegt, damit du siehst, was möglich ist. Bewerten und kommentieren geht trotzdem.</p>${ex.map(card).join('')}`:'')+
     (LIVE?'':'<p class="note">Demo-Modus: deine Beiträge bleiben auf diesem Gerät.</p>')}
+document.addEventListener('click',e=>{if(e.target.id==='latest-all'){sortBy='neu';seg='liste';show('ideen');track('klick',{element:'latest_alle'})}});
 $('duel').addEventListener('click',e=>{const b=e.target.closest('[data-lg]');if(b){lg=b.dataset.lg;league()}});
 $('sort').addEventListener('click',e=>{const b=e.target.closest('[data-o]'),c=e.target.closest('[data-cf]');if(b)sortBy=b.dataset.o;if(c)cf=c.dataset.cf;if(b||c)drawFeed()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openIdea(b.dataset.open)});
@@ -927,7 +932,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261217g';
+const APPV='20261218a';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -938,7 +943,7 @@ function closeWelcome(aktion){$('welcome').hidden=true;if(!me.intro){me.intro=1;
 $('wl-go').addEventListener('click',()=>{closeWelcome('idee_starten');if(!location.hash.startsWith('#idee-'))startIdea(null)});
 $('wl-x').addEventListener('click',()=>closeWelcome('umschauen'));
 $('in-intro').addEventListener('click',()=>{closeSheets();showWelcome('info')});
-if(!me.intro)showWelcome('erster_besuch');
+if(!me.intro&&!location.hash.startsWith('#idee-'))showWelcome('erster_besuch');
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
