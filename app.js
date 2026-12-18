@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261218a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261218b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -178,7 +178,7 @@ function show(n,opt={}){
   closeSheets();if(!opt.keepScroll)$('main').scrollTop=0;
   if(n==='karte')drawMap();if(n==='ideen')drawFeed();if(n==='meine')drawMine();if(n==='feedback')drawFeedback();
   const h=n==='idee'?'idee-'+openId:n==='neu'?'':n==='ideen'&&seg==='atlas'?'atlas':n;
-  if(h&&location.hash!=='#'+h)history.replaceState(null,'','#'+h);
+  if(h&&!opt.nohash&&location.hash!=='#'+h)history.replaceState(null,'','#'+h);
   areaTick()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='neu')startIdea(null);else show(g)});
@@ -932,7 +932,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261218a';
+const APPV='20261218b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -948,5 +948,6 @@ checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hi
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
-show('karte');
+// Erst die Karte zeigen, aber die Adresse (z. B. #idee-…) nicht überschreiben, damit route() sie noch öffnen kann
+show('karte',{nohash:true});
 }
