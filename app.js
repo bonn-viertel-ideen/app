@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261218d',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261218e',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -85,6 +85,8 @@ const api={
   async sendFeedback(f){if(!LIVE)throw new Error('Im Demo-Modus geht kein Feedback.');
     const r=await fetch(`${U}/rest/v1/rpc/submit_feedback`,{method:'POST',headers:H(),body:JSON.stringify({p_id:f.id,p_kind:f.kind,p_body:f.body,p_name:f.name||null,p_device:me.device,p_email:f.email||null,p_updates:!!f.updates,p_contact:!!f.contact})});
     if(!r.ok){const j=await r.json().catch(()=>null);throw new Error(j&&j.message&&/Heute/.test(j.message)?j.message:'Das hat nicht geklappt. Prüf deine Verbindung und versuch es nochmal.')}},
+  async abo(action,data){const r=await fetch(`${U}/functions/v1/benachrichtigung`,{method:'POST',headers:H(),body:JSON.stringify({action,...(data||{})})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error==='nicht_eingerichtet'?'nicht_eingerichtet':(j.error||'Das hat nicht geklappt.'));return j},
   convEvent(conv,event,idea){if(!LIVE||!conv)return;fetch(`${U}/functions/v1/begleiter`,{method:'POST',headers:H(),body:JSON.stringify({conv,event,idea})}).catch(()=>{})},
   async voteFeedback(id){return rest('rpc/vote_feedback',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device})})},
   async chat(messages,meta){
@@ -931,15 +933,16 @@ async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.incl
     '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Mach ein Foto von einer Ecke, die dich stört, oder such einen Ort. Der Begleiter hilft dir weiter.</p><button class="btn main" id="gonew" style="margin-top:8px">Idee starten</button></div>';
   h+=`<h3 class="mesec">Von mir unterstützt${fav.length?` <small>${fav.length}</small>`:''}</h3>`;
   h+=fav.length?fav.map(i=>badge(i)+card(i)).join(''):'<p class="note">Wenn du eine Idee mit Sternen bewertest, landet sie hier. So siehst du, was aus ihr wird.</p>';
-  h+=`<div class="invite"><b>Per E-Mail Bescheid bekommen</b><p>Bald kannst du dich freiwillig benachrichtigen lassen, wenn sich bei deinen Ideen etwas tut. Bis dahin zeigt dir die App beim Öffnen, was neu ist.</p></div>`;
+  h+=`<div class="box abobox" id="abobox"></div>`;
   h+='<div class="invite"><b>Mehr Ideen, mehr Wirkung</b><p>Lad Nachbarn, Freunde oder deine Familie ein, mitzumachen. Je mehr mitmachen, desto mehr Gewicht haben die Ideen.</p><button class="btn main" id="inv-go">App weiterempfehlen</button></div>';
   h+='<p class="note">Welche Ideen deine sind und welche du unterstützt, merkt sich nur dieses Gerät. Du brauchst kein Konto.</p>';
-  $('mine').innerHTML=h;
+  $('mine').innerHTML=h;drawAbo();
   $('inv-go').addEventListener('click',()=>shareApp());
   const g=$('gonew');if(g)g.addEventListener('click',()=>startIdea(null))}
 
 /* ================= Start ================= */
 function route(){const h=location.hash.slice(1);
+  if(h.startsWith('abo-'))return aboLink(h);
   if(h.startsWith('idee-'))return openIdea(h.slice(5));
   if(h==='neu'||h==='begleiter'){if(cur!=='neu')startIdea(null);return}
   if(h==='atlas'){seg='atlas';if(cur!=='ideen')show('ideen');else drawFeed();return}
@@ -947,7 +950,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261218d';
+const APPV='20261218e';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -958,13 +961,44 @@ function closeWelcome(aktion){$('welcome').hidden=true;if(!me.intro){me.intro=1;
 $('wl-go').addEventListener('click',()=>{closeWelcome('idee_starten');if(!location.hash.startsWith('#idee-'))startIdea(null)});
 $('wl-x').addEventListener('click',()=>closeWelcome('umschauen'));
 $('in-intro').addEventListener('click',()=>{closeSheets();showWelcome('info')});
-if(!me.intro&&!location.hash.startsWith('#idee-'))showWelcome('erster_besuch');
+if(!me.intro&&!location.hash.startsWith('#idee-')&&!location.hash.startsWith('#abo'))showWelcome('erster_besuch');
 checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
-track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash?location.hash.slice(1,20):'start',
+track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash.startsWith('#abo')?'mail':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins();checkNews()});
 // Erst die Karte zeigen, aber die Adresse (z. B. #idee-…) nicht überschreiben, damit route() sie noch öffnen kann
 show('karte',{nohash:true});
+/* ================= E-Mail-Benachrichtigung ================= */
+const APREFS=[['kommentare','Jemand kommentiert meine Idee'],['bewertungen','Jemand bewertet meine Idee'],['foto','Jemand steuert ein Foto bei'],['politik','Neues von Politik und Projektteam'],['unterstuetzt','Neues bei Ideen, die ich unterstütze']];
+const maskMail=e=>{const [u,d]=String(e||'').split('@');return d?(u.slice(0,2)+'…@'+d):''};
+const prefBoxes=p=>APREFS.map(([k,t])=>`<label class="check"><input type="checkbox" data-pref="${k}" ${!p||p[k]!==false?'checked':''}><span>${t}</span></label>`).join('');
+const readPrefs=()=>Object.fromEntries(APREFS.map(([k])=>[k,!!(document.querySelector(`[data-pref="${k}"]`)||{}).checked]));
+async function drawAbo(){const b=$('abobox');if(!b)return;const a=me.abo||{};
+  if(a.token){b.innerHTML=`<h3 style="margin-top:0">🔔 E-Mail-Benachrichtigung ist an</h3><p class="note" style="margin:0 0 8px">Für ${esc(maskMail(a.email))}. Höchstens eine kurze Mail am Tag, nur wenn es Neues gibt.</p>
+    <details class="abodet"><summary>Einstellungen ändern</summary><div id="ab-prefs">${prefBoxes(a.prefs)}</div><button class="btn main" id="ab-save" style="margin-top:8px">Speichern</button></details>
+    <button class="linkbtn" id="ab-off">Benachrichtigungen abbestellen</button><p class="err" id="ab-err"></p>`;
+    $('ab-save').addEventListener('click',async()=>{try{const prefs=readPrefs();await api.abo('speichern',{token:a.token,prefs});me.abo.prefs=prefs;save();toast('Gespeichert');track('abo_einstellungen',prefs)}catch(e){$('ab-err').textContent=e.message}});
+    $('ab-off').addEventListener('click',async()=>{if(!confirm('Benachrichtigungen abbestellen? Deine E-Mail-Adresse wird dann gelöscht.'))return;try{await api.abo('abmelden',{token:a.token})}catch(e){}delete me.abo;save();toast('Abbestellt, deine Adresse ist gelöscht');track('abo_abgemeldet',{});drawAbo()});
+    return}
+  if(a.pending){b.innerHTML=`<h3 style="margin-top:0">📬 Fast geschafft</h3><p style="margin:0 0 8px">Wir haben eine Mail an <b>${esc(a.pending)}</b> geschickt. Klick dort auf den Link, dann ist die Benachrichtigung an. Schau auch im Spam-Ordner nach.</p><button class="linkbtn" id="ab-again">Andere Adresse eingeben</button>`;
+    $('ab-again').addEventListener('click',()=>{delete me.abo;save();drawAbo()});return}
+  b.innerHTML=`<h3 style="margin-top:0">🔔 Per E-Mail Bescheid bekommen</h3><p style="margin:0 0 10px">Freiwillig und ohne Konto: Wir schreiben dir kurz, wenn sich bei deinen Ideen etwas tut. Höchstens eine Mail am Tag.</p>
+    <label class="vh" for="ab-mail">E-Mail</label><input class="t" id="ab-mail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="Deine E-Mail-Adresse">
+    <label class="vh" for="ab-name">Vorname</label><input class="t" id="ab-name" maxlength="30" autocomplete="given-name" placeholder="Vorname (freiwillig, nur für die Anrede)" style="margin-top:8px">
+    <details class="abodet"><summary>Worüber? (alles ist an)</summary>${prefBoxes(null)}</details>
+    <p class="note" style="margin:8px 0">Du bekommst erst eine Bestätigungsmail. Die Adresse ist nie öffentlich, und du kannst jederzeit mit einem Klick abbestellen. <a href="datenschutz.html#benachrichtigung" target="_blank" rel="noopener">Datenschutz</a></p>
+    <button class="btn main" id="ab-go">Bestätigungsmail schicken</button><p class="err" id="ab-err"></p>`;
+  $('ab-go').addEventListener('click',async()=>{const email=$('ab-mail').value.trim(),btn=$('ab-go');if(!email){$('ab-err').textContent='Bitte gib deine E-Mail-Adresse ein.';return}
+    btn.disabled=true;$('ab-err').textContent='';
+    try{await api.abo('anmelden',{email,name:$('ab-name').value.trim(),prefs:readPrefs(),device:me.device});me.abo={pending:email};save();track('abo_angemeldet',{eigene_ideen:me.mine.length});drawAbo()}
+    catch(e){$('ab-err').textContent=e.message==='nicht_eingerichtet'?'Die E-Mail-Benachrichtigung startet in den nächsten Tagen. Schau gern bald wieder vorbei!':e.message;if(e.message==='nicht_eingerichtet')track('abo_noch_nicht_da',{})}
+    finally{btn.disabled=false}})}
+async function aboLink(h){history.replaceState(null,'','#meine');show('meine');
+  try{if(h.startsWith('abo-ok-')){const r=await api.abo('bestaetigen',{code:h.slice(7)});me.abo={token:r.token,email:r.email,prefs:r.prefs};save();track('abo_bestaetigt',{});notice('🔔 Geschafft! Du bekommst jetzt eine kurze Mail, wenn sich bei deinen Ideen etwas tut.')}
+    else{const t=h.slice(4),r=await api.abo('einstellungen',{token:t});me.abo={token:t,email:r.email,prefs:r.prefs};save();toast('Hier kannst du deine Benachrichtigungen ändern oder abbestellen',3500)}}
+  catch(e){notice(e.message)}
+  drawAbo();const d=document.querySelector('#abobox details');if(d&&!h.startsWith('abo-ok-'))d.open=true;const bx=$('abobox');if(bx)bx.scrollIntoView({block:'center'})}
+
 /* ================= Neuigkeiten ================= */
 // Merkt sich pro eigener und unterstützter Idee den letzten gesehenen Stand (nur auf diesem Gerät) und zeigt, was seitdem passiert ist.
 const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0});

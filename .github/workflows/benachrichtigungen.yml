@@ -1,0 +1,16 @@
+# Verschickt einmal am Tag (ca. 18 Uhr) die Sammelmails "Neues bei deinen Ideen".
+# Die Funktion schickt nur, was seit der letzten Mail neu ist, höchstens eine Mail pro Person und Tag.
+name: Tägliche Benachrichtigungen
+on:
+  schedule:
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+jobs:
+  versand:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sammelmails verschicken
+        run: |
+          curl -s -m 280 -X POST "https://gbldbimvastkwyuubawo.supabase.co/functions/v1/benachrichtigung" \
+            -H "apikey: sb_publishable_O1mmGipLFXWfzMz-5n01OQ_8206HS3N" -H "Content-Type: application/json" \
+            -d '{"action":"versand"}'

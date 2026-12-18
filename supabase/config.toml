@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.projekt]
 verify_jwt = false
+
+[functions.benachrichtigung]
+verify_jwt = false

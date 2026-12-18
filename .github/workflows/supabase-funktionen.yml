@@ -1,6 +1,6 @@
 # Aktualisiert automatisch, sobald sich etwas in supabase/ ändert:
 # 1. Datenbank-Änderungen aus supabase/migrations (alle Dateien sind mehrfach ausführbar)
-# 2. die Supabase-Funktionen (begleiter, foto-ki, sprache, projekt)
+# 2. die Supabase-Funktionen (begleiter, foto-ki, sprache, projekt, benachrichtigung)
 # Braucht das Repository-Secret SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
 name: Supabase-Funktionen aktualisieren
 on:
@@ -33,7 +33,7 @@ jobs:
       - name: Funktionen hochladen
         run: |
           fail=0
-          for f in begleiter foto-ki sprache projekt; do
+          for f in begleiter foto-ki sprache projekt benachrichtigung; do
             echo "== $f"
             if ! supabase functions deploy "$f" --remote="$PROJECT" --no-verify-jwt --use-api --yes > out.txt 2>&1; then
               cat out.txt
