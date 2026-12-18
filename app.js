@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261218b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261218c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -439,7 +439,7 @@ async function say(text){text=String(text||'').trim();if(!text||!W||W.busy)retur
     if(W.photo&&W.photoSmallOf!==W.photo){W.photoSmall=await smallPhoto(W.photo);W.photoSmallOf=W.photo}
     const r=await api.chat(msgs,{conv:W.conv,ortsteil:W.place&&W.place.o||null,foto:!!W.photo,photo:W.photo?W.photoSmall:null});if(!W)return;
     let idea=null;
-    if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,400),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:'',kosten:KOSTEN[r.idea.kosten]?r.idea.kosten:null,folgekosten:typeof r.idea.folgekosten==='boolean'?r.idea.folgekosten:null}}
+    if(r.idea){idea={title:String(r.idea.title||'Meine Idee').slice(0,60),wish:String(r.idea.wish||userText()).slice(0,600),summary:String(r.idea.summary||'').slice(0,1200),needs:r.idea.needs||[],who:(r.idea.who||[]).filter(x=>WHO.includes(x)),category:CAT[r.idea.category]?r.idea.category:'',kosten:KOSTEN[r.idea.kosten]?r.idea.kosten:null,folgekosten:typeof r.idea.folgekosten==='boolean'?r.idea.folgekosten:null}}
     W.chat.push({role:'assistant',content:r.reply,idea});W.chips=(r.chips||[]).slice(0,4);
     if(r.place_query){const np=await findPlace(r.place_query);if(!W)return;
       if(np){await setPlace(np.lat,np.lng,np.name);if(W&&W.place)W.chat.push({role:'assistant',content:`📍 Neuer Ort: ${W.place.name||np.name}, ${W.place.o}. Du kannst ihn bei Schritt 1 noch genauer setzen.`})}
@@ -524,7 +524,7 @@ function drawWho(){$('w-who').innerHTML=WHO.map(n=>`<button class="chip${W.who.h
 $('w-who').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=b.dataset.n;W.who.has(n)?W.who.delete(n):W.who.add(n);drawWho()});
 $('w-title').addEventListener('input',()=>{if(W)W.title=$('w-title').value});
 $('w-text').addEventListener('input',()=>{if(W)W.text=$('w-text').value});
-$('w-mic').addEventListener('click',()=>record($('w-mic'),t=>{const a=$('w-text');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,400);W.text=a.value}));
+$('w-mic').addEventListener('click',()=>record($('w-mic'),t=>{const a=$('w-text');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,1200);W.text=a.value}));
 let sending=false;
 $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title=$('w-title').value.trim();
   if(title.length<3){$('w-err').textContent='Gib deiner Idee noch einen Namen (mindestens 3 Zeichen).';$('w-title').focus();return}
@@ -844,7 +844,7 @@ function renderDetail(i){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.inclu
   ${late}${mmbBox(i,own)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
-   <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="300" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
+   <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="1000" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
    <button class="btn main" id="c-go">Kommentieren</button></form></div>
   ${own?'':`<button class="flag" data-flag="idea:${esc(i.id)}">Diese Idee melden</button>`}</div>`;
   $('d-share').addEventListener('click',()=>share(i));
@@ -932,7 +932,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261218b';
+const APPV='20261218c';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -951,3 +951,11 @@ loadIdeas().then(()=>{route();if(cur==='karte')drawPins()});
 // Erst die Karte zeigen, aber die Adresse (z. B. #idee-…) nicht überschreiben, damit route() sie noch öffnen kann
 show('karte',{nohash:true});
 }
+
+// Zeichenzähler: zeigt bei allen Textfeldern mit Höchstlänge, wie viel noch geht, und warum man nicht weitertippen kann
+document.addEventListener('input',e=>{const f=e.target;if(!f.matches||!f.matches('textarea[maxlength],input[maxlength]'))return;
+  const max=+f.getAttribute('maxlength');if(!max||max<100)return;const n=f.value.length;
+  const host=f.parentElement&&f.parentElement.classList.contains('inrow')?f.parentElement:f;
+  let c=host.nextElementSibling;if(!c||!c.classList.contains('cnt')){c=document.createElement('div');c.className='cnt';c.setAttribute('aria-live','polite');host.after(c)}
+  c.hidden=n<max*.75;c.classList.toggle('max',n>=max);
+  c.textContent=n>=max?`Maximale Länge erreicht (${max} Zeichen). Kürze etwas, um weiterzuschreiben.`:`${n} von ${max} Zeichen`});
