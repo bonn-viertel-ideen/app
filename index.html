@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261225a">
+<link rel="stylesheet" href="style.css?v=20261225b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -80,6 +80,7 @@
           <span class="cta-s">Foto machen oder Ort suchen, erzählen, die KI zeigt dir, wie es besser aussehen könnte.</span>
           <span class="cta-b">Idee starten <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </button>
+        <button class="cta2" id="cta-nervt" type="button"><span class="c2e">😤</span><span><b>Das nervt!</b><small>Nur kurz loswerden: Foto und ein Satz, in 20 Sekunden</small></span></button>
         <h3 class="sh3">Ideen auf der Karte</h3>
         <form class="search" id="search" role="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><label for="q" class="vh">Ort auf der Karte suchen</label>
@@ -276,6 +277,23 @@
       </div>
     </div>
     <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="nervt" role="dialog" aria-labelledby="nv-t">
+      <div class="grab"></div>
+      <h3 id="nv-t">😤 Das nervt!</h3>
+      <p class="lead" style="margin-bottom:10px">Foto und ein Satz reichen. Andere können „Nervt mich auch“ drücken, und jeder kann eine Idee draus machen.</p>
+      <div class="nvphoto" id="nv-photo"><div class="po-btns"><button type="button" class="po-btn" id="nv-cam">Foto machen</button><button type="button" class="po-btn" id="nv-lib">Aus der Mediathek</button></div></div>
+      <div class="nvplace"><b>Wo?</b> <span id="nv-place">Noch kein Ort</span></div>
+      <div class="nvwhere"><button type="button" class="btn sec" id="nv-here">📍 Mein Standort</button>
+        <form class="search nvsearch" id="nv-sform" role="search"><input id="nv-q" placeholder="Oder Ort suchen, z. B. Straße" autocomplete="off" enterkeyhint="search"></form></div>
+      <div class="results" id="nv-res" hidden></div>
+      <div class="chips" id="nv-thema" style="margin-top:10px"></div>
+      <div class="inrow" style="margin-top:10px"><label for="nv-body" class="vh">Was nervt dich?</label><textarea id="nv-body" maxlength="280" placeholder="Was nervt dich hier? Ein Satz reicht."></textarea><button type="button" class="btn mic" id="nv-mic" aria-label="Einsprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+      <p class="hint" id="nv-mm" hidden>Etwas ist kaputt oder vermüllt? Das behebt die Stadt oft schnell über den <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder</a>. Hier eintragen kannst du es trotzdem.</p>
+      <p class="note" style="margin:6px 0">Personen und Kennzeichen auf dem Foto machen wir automatisch unkenntlich. Bitte keine Namen.</p>
+      <p class="err" id="nv-err"></p>
+      <div class="row"><button class="btn sec" id="nv-x" type="button">Abbrechen</button><button class="btn main" id="nv-go" type="button">Eintragen</button></div>
+    </div>
+    <div class="sheet" id="aerger" role="dialog" aria-labelledby="ag-t"><div class="grab"></div><div id="ag-c"></div></div>
     <div class="sheet" id="info" role="dialog" aria-labelledby="in-t">
       <div class="grab"></div>
       <h3 id="in-t">So geht's</h3>
@@ -353,7 +371,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261225a"></script>
-<script src="app.js?v=20261225a"></script>
+<script src="config.js?v=20261225b"></script>
+<script src="app.js?v=20261225b"></script>
 </body>
 </html>

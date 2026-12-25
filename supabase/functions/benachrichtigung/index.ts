@@ -128,7 +128,7 @@ async function versand() {
       const lines: { id: string; title: string; own: boolean; what: string[] }[] = [];
       if (all.length) {
         const [{ data: ideas }, { data: com }, { data: rat }] = await Promise.all([
-          db.from("ideas").select("id,title,photo_at,photo_by,antrag_result_at,hidden").in("id", all),
+          db.from("ideas").select("id,title,photo_at,photo_by,antrag_result_at,geloest_at,geloest_by,hidden").in("id", all),
           db.from("comments").select("idea_id,device").in("idea_id", all).eq("hidden", false).gt("created_at", since),
           p.bewertungen && ownIds.length ? db.from("ratings").select("idea_id,device").in("idea_id", ownIds).gt("created_at", since) : Promise.resolve({ data: [] as any[] }),
         ]);
@@ -141,6 +141,7 @@ async function versand() {
           if (r) what.push(`${r} ${r === 1 ? "neue Bewertung" : "neue Bewertungen"}`);
           if (p.foto && i.photo_at && i.photo_at > since && !dev.includes(i.photo_by)) what.push(isOwn ? "ein Foto aus der Nachbarschaft" : "jetzt mit echtem Foto");
           if (p.politik && i.antrag_result_at && i.antrag_result_at > since) what.push("Neues von der Politik");
+          if (i.geloest_at && i.geloest_at > since && !dev.includes(i.geloest_by)) what.push("als umgesetzt gemeldet 🎉");
           if (what.length) lines.push({ id: i.id, title: i.title, own: isOwn, what });
         }
       }

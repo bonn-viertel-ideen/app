@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("Nur POST", 405);
 
-  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean, edit: boolean, n: number;
+  let image: string, wish: string, device: string, w: number, h: number, before: string | null, place: string, nophoto: boolean, edit: boolean, n: number, nurfoto: boolean;
   try {
     const b = await req.json();
     image = typeof b.image === "string" ? b.image : "";
@@ -172,12 +172,14 @@ Deno.serve(async (req) => {
     wish = String(b.wish || "").trim().slice(0, 600);
     place = String(b.place || "").trim().slice(0, 120);
     nophoto = b.nophoto === true;
+    nurfoto = b.nurfoto === true; // nur Foto prüfen, verpixeln und speichern ("Das nervt", "Gelöst"), ohne KI-Bild
     edit = b.edit === true;
     n = edit || b.single === true ? 1 : 3;
     device = String(b.device || "");
     w = r16(+b.w || 1024);
     h = r16(+b.h || 768);
-    if (wish.length < 3) return fail("Beschreib kurz, was du dir wünschst.", 400);
+    if (!nurfoto && wish.length < 3) return fail("Beschreib kurz, was du dir wünschst.", 400);
+    if (nurfoto && !image.startsWith("data:image/jpeg;base64,")) return fail("Das Foto ist nicht angekommen. Mach es bitte nochmal.", 400);
     if (device.length < 8 || device.length > 64) return fail("Ungültiges Gerät", 400);
     if (!nophoto && !before && !image.startsWith("data:image/jpeg;base64,")) return fail("Das Foto ist nicht angekommen. Mach es bitte nochmal.", 400);
   } catch {
@@ -186,14 +188,18 @@ Deno.serve(async (req) => {
 
   // Kostenbremse
   const since = new Date(Date.now() - 864e5).toISOString();
-  const [mine, all] = await Promise.all([
-    db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).neq("status", "sprache").gte("created_at", since),
-    db.from("vision_jobs").select("id", { count: "exact", head: true }).neq("status", "sprache").gte("created_at", since),
+  if (nurfoto) {
+    const { count } = await db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).eq("status", "foto").gte("created_at", since);
+    if ((count ?? 0) >= 15) return fail("Heute hast du schon viele Fotos hochgeladen. Morgen geht es weiter!", 429);
+  }
+  const [mine, all] = nurfoto ? [{ count: 0 }, { count: 0 }] : await Promise.all([
+    db.from("vision_jobs").select("id", { count: "exact", head: true }).eq("device", device).not("status", "in", "(sprache,foto)").gte("created_at", since),
+    db.from("vision_jobs").select("id", { count: "exact", head: true }).not("status", "in", "(sprache,foto)").gte("created_at", since),
   ]);
   if ((mine.count ?? 0) >= PRO_GERAET) return fail(`Du hast heute schon ${PRO_GERAET}-mal Bilder malen lassen. Morgen geht es weiter!`, 429);
   if ((all.count ?? 0) >= GESAMT) return fail("Heute wurden schon sehr viele KI-Bilder erzeugt. Morgen geht es weiter!", 429);
   const job = crypto.randomUUID();
-  await db.from("vision_jobs").insert({ id: job, device, status: "start" });
+  await db.from("vision_jobs").insert({ id: job, device, status: nurfoto ? "foto" : "start" });
 
   try {
     // 1. Foto speichern (beim zweiten Versuch mit demselben Foto wiederverwenden)
@@ -250,6 +256,8 @@ Deno.serve(async (req) => {
         before = await upload(`${job}/vorher.jpg`, bytes);
       }
     }
+
+    if (nurfoto) return json({ before, bereinigt });
 
     // 2. Wunsch als Bildanweisung formulieren
     const msg = await anthropic.beta.messages.create({

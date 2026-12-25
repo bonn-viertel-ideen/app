@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261225a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261225b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -64,6 +64,13 @@ const api={
   async comment(id,name,body){
     if(LIVE)return rest('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({idea_id:id,name:name||null,body,device:me.device})});
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
+  async aerger(){if(!LIVE)return [];return (await rest('aerger_public?select=*&order=created_at.desc&limit=300')).map(a=>({...a,created_at:Date.parse(a.created_at)}))},
+  async aergerAdd(a){return rest('aerger',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({...a,device:me.device})})},
+  async nervtAuch(id,an){return rest('rpc/nervt_mich_auch',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_an:an})})},
+  async aergerZurIdee(id,idea){return rest('rpc/aerger_zur_idee',{method:'POST',body:JSON.stringify({p_id:id,p_idea:idea,p_device:me.device})})},
+  async geloest(kind,id,foto){return rest('rpc/melde_geloest',{method:'POST',body:JSON.stringify({p_kind:kind,p_id:id,p_device:me.device,p_foto:foto||null})})},
+  async cleanPhoto(img){const r=await fetch(`${U}/functions/v1/foto-ki`,{method:'POST',headers:H(),body:JSON.stringify({image:img,nurfoto:true,device:me.device})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Das Foto konnte nicht verarbeitet werden.');return j},
   async setImagesNachbar(id,photo,vision){return rest('rpc/set_idea_images_nachbar',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
   async setImages(id,photo,vision){return rest('rpc/set_idea_images',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_photo:photo,p_vision:vision})})},
   async setKosten(id,k,f){return rest('rpc/set_idea_kosten',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_kosten:k,p_folge:f})})},
@@ -143,7 +150,7 @@ const ago=t=>{const d=Math.floor((Date.now()-t)/day);return d<=0?'heute':d===1?'
 
 /* ================= Navigation ================= */
 const TT={karte:'Bau dir dein Viertel',neu:'Neue Idee',ok:'Geschafft',ideen:'Ideen aus Bonn',idee:'Idee',meine:'Meine Ideen',feedback:'Feedback'};
-let cur='',prev='karte',sortBy='neu',IDEAS=[],openId=null,W=null;
+let cur='',prev='karte',sortBy='neu',IDEAS=[],AERGER=[],openId=null,W=null;
 /* Verweildauer: welcher Bereich wie lange offen war (Wizard je Schritt) */
 let AREA='',AREA_T=0;
 let seg='liste';
@@ -190,7 +197,7 @@ $('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeo
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto','teilen'];
+const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto','teilen','nervt','aerger'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -208,7 +215,7 @@ $('notice-ok').addEventListener('click',()=>{$('notice').hidden=true;if(!SHEETS.
 let tt;function toast(m,ms=2600){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)}
 $('pill').textContent=LIVE?'Beta':'Demo';$('pill').hidden=false;
 
-async function loadIdeas(){try{IDEAS=await api.ideas()}catch(e){toast('Ideen konnten nicht geladen werden');IDEAS=IDEAS||[]}return IDEAS}
+async function loadIdeas(){const ag=api.aerger().then(l=>{AERGER=l.filter(a=>!me.reported.includes('aerger:'+a.id))}).catch(()=>{});try{IDEAS=await api.ideas()}catch(e){toast('Ideen konnten nicht geladen werden');IDEAS=IDEAS||[]}await ag;return IDEAS}
 
 /* ================= Orte: Ortsteile, Suche, Standort ================= */
 let GEO=null,geoP=null;
@@ -281,8 +288,8 @@ async function initMap(){
       MAP.addLayer({id:'ot-line',type:'line',source:'ot',paint:{'line-color':bzColor,'line-width':1.2,'line-opacity':.7}},fl)}
     MAPOK=true;drawPins()})}
 function firstLabel(m){const l=m.getStyle().layers.find(x=>x.type==='symbol');return l&&l.id}
-function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'');d.dataset.id=i.id;d.setAttribute('aria-label',(i.example?'Beispielidee: ':'Idee: ')+i.title);
-  d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';return d}
+function pinEl(i){const d=document.createElement('button');d.type='button';d.className='pin'+(i.example?' ex':'')+(i.vision_url?' ph':'')+(i.geloest_at?' done':'');d.dataset.id=i.id;d.setAttribute('aria-label',(i.example?'Beispielidee: ':'Idee: ')+i.title);
+  d.innerHTML=i.vision_url?`<img src="${esc(i.vision_url)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';if(i.geloest_at)d.insertAdjacentHTML('beforeend','<span class="pinok">✅</span>');return d}
 let pcOpen=null;
 function hidePcard(){$('pcard').hidden=true;document.querySelectorAll('.pin.on').forEach(x=>x.classList.remove('on'));pcOpen=null}
 function pinCard(i,el){track('pin_angetippt',{beispiel:!!i.example});hidePcard();clearSpot();pcOpen=i.id;el.classList.add('on');const l=loc(i);
@@ -295,7 +302,9 @@ function drawLatest(){const l=IDEAS.filter(i=>!i.example).sort((a,b)=>b.created_
 function drawPins(){drawLatest();if(!MAPOK)return;pins.forEach(m=>m.remove());pins=[];
   IDEAS.forEach(i=>{const l=loc(i);const el=pinEl(i);
     el.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pinCard(i,el)}});
-    const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP);if(!i.example)mk.getElement().style.zIndex='2';pins.push(mk)})}
+    const mk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([l.lng,l.lat]).addTo(MAP);if(!i.example)mk.getElement().style.zIndex='2';pins.push(mk)});
+  AERGER.filter(a=>!a.idea_id).forEach(a=>{const el=document.createElement('button');el.type='button';el.className='apin'+(a.geloest_at?' ok':'');el.textContent=a.geloest_at?'✅':'😤';el.setAttribute('aria-label',(a.geloest_at?'Gelöst: ':'Das nervt: ')+a.body);
+    el.addEventListener('click',ev=>{ev.stopPropagation();openAerger(a.id)});pins.push(new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([a.lng,a.lat]).addTo(MAP))})}
 function drawMap(){if(!MAP)initMap();else{setTimeout(()=>MAP.resize(),60);drawPins()}}
 async function mapPick(lat,lng,name,fly){await ensureGeo();const w=whereIs(lat,lng);
   if(!w){toast('Dieser Ort liegt außerhalb von Bonn');return}
@@ -535,7 +544,7 @@ $('w-send').addEventListener('click',async()=>{if(sending||!W)return;const title
   const idea={id:uid(),title,body:$('w-text').value.trim(),needs,who:[...W.who],category:W.category||catOf(needs,[]),
     lat:W.place.lat,lng:W.place.lng,ortsteil:W.place.o,bezirk:W.place.b,place_name:(W.place.name||'').slice(0,60),photo_url:W.vision?(W.before||null):null,vision_url:W.vision||null,kosten:W.kosten||null,folgekosten:W.kosten?!!W.folge:null};
   sending=true;$('w-send').textContent='Wird veröffentlicht …';$('w-err').textContent='';
-  try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;api.convEvent(W.conv,'veroeffentlicht',idea.id);
+  try{await api.add(idea);me.mine.unshift(idea.id);save();openId=idea.id;if(W.aerger){api.aergerZurIdee(W.aerger.id,idea.id).catch(()=>{});track('aerger_zur_idee',{})}api.convEvent(W.conv,'veroeffentlicht',idea.id);
     track('idee_veroeffentlicht',{mit_foto:!!idea.photo_url,art:idea.photo_url?'foto':(idea.vision_url?'skizze':'nur_text'),kategorie:idea.category,kosten:idea.kosten||'keine',mitmachbudget:mmbOk(idea)===true,stadtbezirk:idea.bezirk,zielgruppen:idea.who.length,sekunden:Math.round((Date.now()-W.t0)/1000)});
     $('okprev').innerHTML=W.vision?`<button class="imgshare" data-share="${esc(idea.id)}" data-src="erfolg_bild" aria-label="Bild teilen"><img src="${esc(W.vision)}" alt=""><span class="shpill">${SHIC}Teilen</span></button>`:'';$('ok-share-t').textContent=W.vision?'Mein Bild teilen':'Meine Idee teilen';$('w-title').value='';$('w-text').value='';W=null;
     await loadIdeas();show('ok');confetti()}
@@ -754,7 +763,7 @@ function openAntrag(i){const l=loc(i);track('antrag_geoeffnet',{eingereicht:!!i.
 /* ================= Board ================= */
 function card(i){const l=loc(i);
   return `<article class="idea"><button data-open="${esc(i.id)}" style="display:block;width:100%;text-align:left"><div class="mini">${mini(i,'c'+i.id,me.photos[i.id])}${i.vision_url?'<span class="kib">KI-Entwurf</span>':''}</div><h3>${esc(i.title)}</h3>
-  <div class="meta">${isNew(i)?'<span class="newb">Neu</span>':''}<span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
+  <div class="meta">${i.geloest_at?'<span class="okb">✅ Gelöst</span>':''}${isNew(i)?'<span class="newb">Neu</span>':''}<span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div></button>
   <div class="act">${starRow(i)}<span class="stars" style="margin-left:12px"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4a2 2 0 0 1-2-2z"/></svg>${i.comments||0}</span>
   <span class="tags" style="margin:0 0 0 auto"><span>${esc(i.category||catOf(i.needs||[],i.items||[]))}</span></span>${me.mine.includes(i.id)?`<button class="cshare" data-share="${esc(i.id)}" data-src="karte_eigene" aria-label="Teilen">${SHIC}</button>`:''}</div></article>`}
 let cf='alle',lg='o';
@@ -827,7 +836,7 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
     ['Als Bürgerantrag eingereicht',i.antrag_at?`Am ${dd(i.antrag_at)} bei der Stadt Bonn eingereicht (laut der Person, die die Idee veröffentlicht hat).`:'Wer die Idee veröffentlicht hat, kann sie als Bürgerantrag bei der Stadt Bonn einreichen.',!!i.antrag_at],
     ['Beratung in der Politik',i.antrag_result?esc(i.antrag_result):`Meist in der Bezirksvertretung ${esc(l.b)}, in einer öffentlichen Sitzung.`,!!i.antrag_result]];
   if(i.example)TL.splice(2,2);
-  const tl=TL.map(x=>`<li class="${x[2]?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung vom Projektteam<small>${esc(i.answer)}</small></li>`:'');
+  const tl=TL.map(x=>`<li class="${x[2]?'done':''}">${x[0]}<small>${x[1]}</small></li>`).join('')+(i.answer?`<li class="done">Rückmeldung vom Projektteam<small>${esc(i.answer)}</small></li>`:'')+(i.geloest_at?`<li class="done">Umgesetzt 🎉<small>Am ${dd(i.geloest_at)} als gelöst gemeldet.</small></li>`:'');
   const late=own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">${i.vision_url?'Echtes Foto nachreichen':'Foto fehlt noch'}</h3><p style="margin:0 0 4px">${i.vision_url?'Das Bild ist eine freie Skizze. Mit einem Foto vom Ort malt die KI deinen echten Ort, und andere erkennen die Stelle wieder.':'Mach ein Foto von dem Ort, wenn du das nächste Mal vorbeikommst. Dann malt die KI, wie deine Idee dort aussehen könnte.'}</p>
     <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`
     :!own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">📸 Kommst du dort vorbei?</h3><p style="margin:0 0 4px">Diese Idee hat noch kein echtes Foto. Steuer eins bei, dann malt die KI die Idee in den echten Ort, und alle sehen, wo sie hingehört. Personen und Kennzeichen machen wir automatisch unkenntlich.</p>
@@ -848,7 +857,7 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">${SHIC}${shl}</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
-  ${late}${mmbBox(i,own)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol></div>
+  ${i.geloest_at?`<div class="box gelbox"><h3 style="margin-top:0">✅ Umgesetzt!</h3>${i.geloest_foto?`<figure class="gelimg"><img src="${esc(i.geloest_foto)}" alt="So sieht es jetzt aus"><figcaption>So sieht es jetzt aus · ${dd(i.geloest_at)}</figcaption></figure>`:`<p style="margin:0">Am ${dd(i.geloest_at)} als gelöst gemeldet.</p>`}</div>`:''}${late}${mmbBox(i,own)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol>${!i.example&&!i.geloest_at?`<details class="abodet geldet"><summary>Ist das schon umgesetzt? 🎉</summary><p class="note" style="margin:0 0 8px">${own?'Melde es als gelöst, am besten mit einem Foto, wie es jetzt aussieht.':'Mach ein Foto, wie es jetzt aussieht. Personen und Kennzeichen machen wir unkenntlich.'}</p><div class="po-btns"><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:cam">Foto machen</button><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:lib">Aus der Mediathek</button>${own?`<button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:ohne">Ohne Foto</button>`:''}</div></details>`:''}</div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
    <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="1000" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
@@ -950,7 +959,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261225a';
+const APPV='20261225b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -999,15 +1008,79 @@ async function aboLink(h){history.replaceState(null,'','#meine');show('meine');
   catch(e){notice(e.message)}
   drawAbo();const d=document.querySelector('#abobox details');if(d&&!h.startsWith('abo-ok-'))d.open=true;const bx=$('abobox');if(bx)bx.scrollIntoView({block:'center'})}
 
+/* ================= Das nervt ================= */
+const THEMEN=[['muell','🗑️ Müll'],['verkehr','🚗 Verkehr/Parken'],['gruen','🌳 Zu wenig Grün'],['verweilen','🪑 Kein Ort zum Verweilen'],['laerm','🔊 Lärm'],['kaputt','🔧 Kaputt'],['sonstiges','Sonstiges']];
+const themaName=k=>(THEMEN.find(t=>t[0]===k)||['',''])[1];
+let NV=null;
+// Datei auswählen, ohne festes Eingabefeld (funktioniert auch auf dem iPhone, weil der Klick direkt auslöst)
+function pickPhoto(cam){return new Promise(res=>{const f=document.createElement('input');f.type='file';f.accept='image/*';if(cam)f.capture='environment';f.style.display='none';
+  f.addEventListener('change',()=>{res(f.files&&f.files[0]||null);f.remove()});document.body.appendChild(f);f.click()})}
+function openNervt(){NV={photo:null,file:null,place:null,thema:''};$('nv-body').value='';$('nv-err').textContent='';$('nv-mm').hidden=true;drawNv();openSheet('nervt');track('aerger_gestartet',{})}
+function drawNv(){$('nv-photo').classList.toggle('has',!!NV.photo);
+  $('nv-photo').innerHTML=NV.photo?`<img src="${NV.photo}" alt="Dein Foto"><button type="button" class="link" id="nv-rm">Anderes Foto</button>`:'<div class="po-btns"><button type="button" class="po-btn" id="nv-cam">Foto machen</button><button type="button" class="po-btn" id="nv-lib">Aus der Mediathek</button></div>';
+  $('nv-place').textContent=NV.place?`${NV.place.name?NV.place.name+', ':''}${NV.place.o}`:'Noch kein Ort';
+  $('nv-thema').innerHTML=THEMEN.map(([k,t])=>`<button type="button" class="chip${NV.thema===k?' on':''}" data-nt="${k}">${t}</button>`).join('');
+  $('nv-mm').hidden=!['muell','kaputt'].includes(NV.thema)}
+async function nvSetPlace(lat,lng,name){await ensureGeo();const w=whereIs(lat,lng);if(!w){$('nv-err').textContent='Der Ort liegt nicht in Bonn.';return}
+  NV.place={lat,lng,o:w.o,b:w.b,name:name||''};if(!name){const n=await reverse(lat,lng).catch(()=>null);if(n&&NV.place)NV.place.name=typeof n==='string'?n:(n.name||'')}$('nv-err').textContent='';drawNv()}
+async function nvPhoto(cam){const f=await pickPhoto(cam);if(!f)return;try{NV.file=f;NV.photo=await loadPhoto(f);drawNv();const g=await exifGps(f);if(g&&!NV.place)nvSetPlace(g.lat,g.lng)}catch(e){$('nv-err').textContent='Das Foto konnte nicht gelesen werden.'}}
+$('nervt').addEventListener('click',e=>{if(e.target.id==='nv-cam')nvPhoto(true);else if(e.target.id==='nv-lib')nvPhoto(false);else if(e.target.id==='nv-rm'){NV.photo=null;NV.file=null;drawNv()}
+  const t=e.target.closest('[data-nt]');if(t){NV.thema=NV.thema===t.dataset.nt?'':t.dataset.nt;drawNv()}});
+$('cta-nervt').addEventListener('click',openNervt);
+$('nv-x').addEventListener('click',closeSheets);
+$('nv-here').addEventListener('click',async()=>{const b=$('nv-here');b.disabled=true;const p=await getPos();b.disabled=false;if(p.error){$('nv-err').textContent=p.error;return}nvSetPlace(p.lat,p.lng)});
+searchBox($('nv-sform'),$('nv-q'),$('nv-res'),(lat,lng,name)=>nvSetPlace(lat,lng,name));
+$('nv-mic').addEventListener('click',()=>record($('nv-mic'),t=>{const a=$('nv-body');a.value=((a.value.trim()?a.value.trim()+' ':'')+t).slice(0,280)}));
+let nvBusy=false;
+$('nv-go').addEventListener('click',async()=>{if(nvBusy||!NV)return;const body=$('nv-body').value.trim(),err=$('nv-err');
+  if(!NV.place){err.textContent='Wo ist das? Nimm deinen Standort oder such den Ort.';return}
+  if(body.length<3){err.textContent='Schreib kurz, was dich nervt.';return}
+  nvBusy=true;const b=$('nv-go');b.disabled=true;b.textContent=NV.photo?'Foto wird geprüft …':'Wird eingetragen …';err.textContent='';
+  try{let photo_url=null,bereinigt=false;if(NV.photo){const r=await api.cleanPhoto(NV.photo);photo_url=r.before;bereinigt=!!r.bereinigt}
+    const id=uid();await api.aergerAdd({id,lat:NV.place.lat,lng:NV.place.lng,ortsteil:NV.place.o,bezirk:NV.place.b,place_name:(NV.place.name||'').slice(0,60)||null,body,thema:NV.thema||null,photo_url});
+    (me.aerger=me.aerger||[]).unshift(id);save();track('aerger_eingetragen',{mit_foto:!!photo_url,thema:NV.thema||'keins',stadtbezirk:NV.place.b});
+    closeSheets();await loadIdeas();if(cur==='karte')drawPins();toast(bereinigt?'Eingetragen! Personen und Kennzeichen haben wir unkenntlich gemacht.':'Eingetragen! Jetzt können andere „Nervt mich auch“ drücken.',4000);openAerger(id)}
+  catch(x){err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
+  finally{nvBusy=false;b.disabled=false;b.textContent='Eintragen'}});
+function openAerger(id){const a=AERGER.find(x=>x.id===id);if(!a){toast('Gibt es nicht mehr');return}
+  const own=(me.aerger||[]).includes(a.id),auch=(me.auch||{})[a.id],idee=a.idea_id&&IDEAS.find(i=>i.id===a.idea_id);
+  $('ag-c').innerHTML=`<h3 id="ag-t">${a.geloest_at?'✅ Gelöst':'😤 Das nervt'}</h3>
+   ${a.geloest_at&&a.geloest_foto?`<div class="agimgs"><figure><img src="${esc(a.photo_url||a.geloest_foto)}" alt=""><figcaption>${a.photo_url?'Vorher':'Jetzt'}</figcaption></figure>${a.photo_url?`<figure><img src="${esc(a.geloest_foto)}" alt=""><figcaption>Jetzt ✅</figcaption></figure>`:''}</div>`:a.photo_url?`<img class="agimg" src="${esc(a.photo_url)}" alt="">`:''}
+   <p class="agbody">„${esc(a.body)}“</p>
+   <p class="note" style="margin:0 0 12px">${esc(a.place_name?a.place_name+', ':'')}${esc(a.ortsteil)} · ${ago(a.created_at)}${a.thema?' · '+esc(themaName(a.thema)):''}${a.geloest_at?` · gelöst ${ago(Date.parse(a.geloest_at))}`:''}</p>
+   ${a.geloest_at?'':`<div class="agacts"><button class="btn ${auch?'main':'sec'}" id="ag-auch" type="button">😤 Nervt mich auch${a.auch?` · ${a.auch}`:''}</button>
+   <button class="btn main" id="ag-idee" type="button">💡 Mach eine Idee draus</button></div>
+   <p class="note" style="margin:8px 0 0">Eine Idee zeigt, wie es besser geht, mit KI-Entwurf. So hat das Anliegen viel mehr Gewicht.</p>`}
+   ${idee?`<button class="link" data-open="${esc(idee.id)}" type="button" style="margin-top:10px">Daraus ist eine Idee geworden: ${esc(idee.title)} →</button>`:''}
+   ${a.geloest_at?'':`<details class="abodet" style="margin-top:14px"><summary>Ist das schon behoben?</summary><p class="note" style="margin:0 0 8px">${own?'Du hast es eingetragen und kannst es direkt als gelöst markieren. Mit Foto ist es noch schöner.':'Mach ein Foto, wie es jetzt aussieht. Personen und Kennzeichen machen wir unkenntlich.'}</p>
+     <div class="po-btns"><button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:cam">Foto machen</button><button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:lib">Aus der Mediathek</button>${own?`<button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:ohne">Ohne Foto</button>`:''}</div></details>`}
+   <div class="row" style="margin-top:14px"><button class="link" data-flag="aerger:${esc(a.id)}" type="button">Melden</button><button class="btn sec" id="ag-x" type="button">Schließen</button></div>`;
+  openSheet('aerger');track('aerger_angesehen',{eigene:own,geloest:!!a.geloest_at});
+  $('ag-x').addEventListener('click',closeSheets);
+  const au=$('ag-auch');if(au)au.addEventListener('click',async()=>{const an=!(me.auch||{})[a.id];try{a.auch=await api.nervtAuch(a.id,an);me.auch=me.auch||{};if(an)me.auch[a.id]=1;else delete me.auch[a.id];save();track('nervt_mich_auch',{an});openAerger(a.id)}catch(e){toast('Hat nicht geklappt')}});
+  const ib=$('ag-idee');if(ib)ib.addEventListener('click',()=>{closeSheets();startIdea({lat:a.lat,lng:a.lng,o:a.ortsteil,b:a.bezirk,name:a.place_name||''});W.aerger={id:a.id,body:a.body};track('aerger_idee_gestartet',{})})}
+
+/* ================= Gelöst ================= */
+let glBusy=false;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-gl]');if(!b||glBusy)return;const [kind,id,how]=b.dataset.gl.split(':');
+  let foto=null;glBusy=true;
+  try{if(how!=='ohne'){const f=await pickPhoto(how==='cam');if(!f){glBusy=false;return}const img=await loadPhoto(f);notice('Das Foto wird geprüft. Das dauert einen Moment.');const r=await api.cleanPhoto(img);foto=r.before;$('notice').hidden=true}
+    await api.geloest(kind,id,foto);track('geloest_gemeldet',{art:kind,mit_foto:!!foto});confetti();
+    await loadIdeas();if(kind==='aerger'){openAerger(id);if(cur==='karte')drawPins()}else{const i=IDEAS.find(x=>x.id===id);if(i&&cur==='idee')renderDetail(i)}
+    toast('🎉 Super! Danke, dass du Bescheid gibst.',3500)}
+  catch(x){$('notice').hidden=true;toast(x.message||'Das hat nicht geklappt.',4000)}
+  finally{glBusy=false}});
+
 /* ================= Neuigkeiten ================= */
 // Merkt sich pro eigener und unterstützter Idee den letzten gesehenen Stand (nur auf diesem Gerät) und zeigt, was seitdem passiert ist.
-const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0});
+const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0,g:!!i.geloest_at});
 function newsOf(i){const o=(me.seen||{})[i.id];if(!o)return null;const n=snap(i),own=me.mine.includes(i.id),out=[];
   if(n.c>o.c)out.push(`${n.c-o.c} ${n.c-o.c===1?'neuer Kommentar':'neue Kommentare'}`);
   if(own&&n.r>o.r)out.push(`${n.r-o.r} ${n.r-o.r===1?'neue Bewertung':'neue Bewertungen'}`);
   if(n.p&&!o.p&&!(me.fotos||[]).includes(i.id))out.push(own?'ein Foto aus der Nachbarschaft':'jetzt mit Foto');
   if(n.a!==o.a&&n.a)out.push('Antwort vom Projektteam');
   if(n.t!==o.t&&n.t)out.push('Neues von der Politik');
+  if(n.g&&!o.g)out.push('als umgesetzt gemeldet 🎉');
   return out.length?out:null}
 const watched=()=>IDEAS.filter(i=>!i.example&&(me.mine.includes(i.id)||me.rated[i.id]));
 function markSeen(i){if(!i)return;me.seen=me.seen||{};me.seen[i.id]=snap(i);save()}
