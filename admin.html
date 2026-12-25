@@ -44,11 +44,19 @@ button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px
 .badge{background:var(--neon);color:var(--deep);border-radius:99px;padding:1px 8px;font-size:12px;font-weight:800}
 .err{color:var(--err);font-weight:700}
 h2{font-size:18px;margin:26px 0 10px}
-.idea{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.idea{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
 .idea img{width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--card)}
-.idea span{flex:1;min-width:0}
+.idea span{flex:1 1 180px;min-width:0}
+.gel{white-space:nowrap}
 .idea small{color:var(--mute);display:block}
 a{color:var(--pri)}
+.ag{display:flex;gap:12px;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:0 0 10px}
+.ag.hid{opacity:.55}.ag.warn{border-color:var(--err);border-width:2px}
+.ag img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:var(--card);flex:none}
+.ag .noimg{width:84px;height:84px;border-radius:10px;background:var(--card);display:grid;place-items:center;font-size:30px;flex:none}
+.ag div{flex:1;min-width:0}.ag p{margin:4px 0;white-space:pre-wrap}
+.rep{background:#ffe3ea;color:#8a1030;border-radius:10px;padding:6px 10px;font-size:13px;margin:6px 0}
+.gel{display:inline-block;background:var(--pri);color:#fff;border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}
 </style>
 </head>
 <body>
@@ -60,7 +68,7 @@ a{color:var(--pri)}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
     <button type="submit" class="main" style="width:100%">Anmelden</button>
     <p class="err" id="lerr"></p>
-    <p style="font-size:12px;color:var(--mute)">Version 5</p>
+    <p style="font-size:12px;color:var(--mute)">Version 6</p>
   </form>
 </main>
 <script src="config.js"></script>
@@ -73,6 +81,21 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KIND={idee:'💡 Idee',problem:'🐞 Problem',lob:'❤️ Lob',sonstiges:'💬 Sonstiges'};
 const ST=['Neu','Angeschaut','In Arbeit','Umgesetzt'];
+const THEMA={muell:'🗑️ Müll',verkehr:'🚗 Verkehr/Parken',gruen:'🌳 Zu wenig Grün',verweilen:'🪑 Kein Ort zum Verweilen',laerm:'🔊 Lärm',kaputt:'🔧 Kaputt',sonstiges:'💬 Sonstiges'};
+let atab='offen';
+const AT=[['offen','Offen'],['gemeldet','Gemeldet'],['idee','Idee draus'],['geloest','Gelöst'],['aus','Ausgeblendet'],['alle','Alle']];
+const inA=(a,k)=>k==='alle'?true:k==='aus'?a.hidden:a.hidden?false:k==='gemeldet'?a.report_count>0:k==='idee'?!!a.idea_id:k==='geloest'?!!a.geloest_at:!a.idea_id&&!a.geloest_at;
+function aergerHtml(){const A=D.aerger||[];
+  const list=A.filter(a=>inA(a,atab)).sort((a,b)=>atab==='offen'?b.auch-a.auch||Date.parse(b.created_at)-Date.parse(a.created_at):Date.parse(b.created_at)-Date.parse(a.created_at));
+  return `<h2 id="aerger">Das nervt <small style="font-weight:400;font-size:14px;color:var(--mute)">Ärgernisse aus der App · nach 3 Meldungen automatisch ausgeblendet</small></h2>
+  <div class="tabs">${AT.map(([k,n])=>`<button data-atab="${k}" class="${atab===k?'on':''}">${n} <span class="badge">${A.filter(a=>inA(a,k)).length}</span></button>`).join('')}</div>
+  ${list.map(a=>`<div class="ag${a.hidden?' hid':''}${a.report_count&&!a.hidden?' warn':''}" data-aid="${a.id}">
+    ${a.photo_url?`<a href="${esc(a.photo_url)}" target="_blank"><img src="${esc(a.photo_url)}" alt=""></a>`:'<span class="noimg">😤</span>'}
+    <div><div class="top"><span class="kind">${THEMA[a.thema]||'💬 Ohne Thema'}</span><span class="votes" title="So viele haben „Nervt mich auch“ gedrückt">😤 ${a.auch}</span>${a.geloest_at?`<span class="gel">✅ gelöst ${date(a.geloest_at)}</span>`:''}${a.hidden?'<span class="st st0">ausgeblendet</span>':''}<span>${date(a.created_at)}</span></div>
+      <p>${esc(a.body)}</p>
+      <div class="top">📍 ${esc([a.place_name,a.ortsteil].filter(Boolean).join(', '))} · <a href="https://www.openstreetmap.org/?mlat=${a.lat}&mlon=${a.lng}#map=19/${a.lat}/${a.lng}" target="_blank">Karte ↗</a>${a.idea_id?` · <a href="./#idee-${a.idea_id}" target="_blank">💡 Idee dazu ↗</a>`:''}${a.geloest_foto?` · <a href="${esc(a.geloest_foto)}" target="_blank">Foto „jetzt“ ↗</a>`:''}</div>
+      ${a.report_count?`<div class="rep">⚠️ ${a.report_count}× gemeldet${a.gruende.length?': '+a.gruende.map(esc).join(' · '):''}</div>`:''}
+      <div class="row"><button class="sec" data-ahide>${a.hidden?'Wieder einblenden':'Ausblenden'}</button>${a.geloest_at?'<button class="sec" data-aungel>Gelöst zurücknehmen</button>':''}</div></div></div>`).join('')||'<p>Hier ist gerade nichts.</p>'}`}
 let pw=localStorage.getItem('bvi-admin')||sessionStorage.getItem('bvi-admin')||'',D=null,tab='offen';
 const call=async(method,body)=>{let r;try{r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})}catch(e){throw new Error('Keine Verbindung zu Supabase ('+e.message+')')}
   const j=await r.json().catch(()=>({error:'Keine Antwort'}));if(!r.ok)throw Object.assign(new Error(j.error||'Fehler'),{status:r.status});return j};
@@ -98,7 +121,8 @@ function render(){const s=D.stats;
     <div class="tile"><b>${s.bewertungen}</b><small>Bewertungen</small></div>
     <div class="tile"><b>${s.kommentare}</b><small>Kommentare</small></div>
     <div class="tile"><b>${s.feedback}</b><small>Feedback-Einträge (${s.feedback7} diese Woche), davon ${cnt('offen')} noch ohne Antwort</small></div>
-    <div class="tile"><b>${s.kontakte}</b><small>möchten Kontakt / Updates</small></div></div>
+    <div class="tile"><b>${s.kontakte}</b><small>möchten Kontakt / Updates</small></div>
+    <div class="tile"><b>${s.aerger??0}</b><small>Ärgernisse (${s.aerger7??0} diese Woche)${(D.aerger||[]).filter(a=>a.report_count&&!a.hidden).length?`, <a href="#aerger" style="color:var(--err)">${(D.aerger||[]).filter(a=>a.report_count&&!a.hidden).length} gemeldet</a>`:''}</small></div></div>
     <p style="font-size:14px;color:var(--mute);margin:-6px 0 14px">${byKind}</p>
     <div class="tabs">${[['offen','Neu, ohne Antwort'],['arbeit','Beantwortet / in Arbeit'],['fertig','Umgesetzt'],['kontakt','Mit Kontaktwunsch'],['alle','Alle'],['aus','Ausgeblendet']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n} <span class="badge">${cnt(k)}</span></button>`).join('')}<button data-reload style="margin-left:auto">↻ Neu laden</button></div>
     ${list.map(f=>`<div class="fb${f.hidden?' hid':''}" data-id="${f.id}">
@@ -110,17 +134,27 @@ function render(){const s=D.stats;
       <textarea data-ans placeholder="Öffentliche Antwort (erscheint unter dem Feedback in der App)">${esc(f.answer||'')}</textarea>
       <div class="row"><select data-st>${ST.map((n,i)=>`<option value="${i}"${f.status===i?' selected':''}>${n}</option>`).join('')}</select>
         <button class="main" data-save>Speichern</button><button class="sec" data-hide>${f.hidden?'Wieder einblenden':'Ausblenden'}</button><span class="ok" data-ok></span></div>${f.answer?'</details>':''}</div>`).join('')||'<p>Hier ist gerade nichts.</p>'}
+    ${aergerHtml()}
     <h2>Gespräche mit dem Begleiter <small style="font-weight:400;font-size:14px;color:var(--mute)">anonym, werden nach 90 Tagen gelöscht</small></h2>
     ${(D.gespraeche||[]).length?`<p style="font-size:14px;color:var(--mute);margin:-4px 0 10px">${D.gespraeche.length} Gespräche · ${D.gespraeche.filter(g=>g.bild).length} mit Bild · ${D.gespraeche.filter(g=>g.veroeffentlicht).length} veröffentlicht · ${D.gespraeche.filter(g=>!g.idee_vorgeschlagen).length} ohne fertige Idee abgebrochen</p>`:''}
     ${(D.gespraeche||[]).map(g=>`<details class="conv"><summary><b>${esc(g.ortsteil||'Ort unbekannt')}</b> · ${date(g.updated_at)} · ${g.turns} ${g.turns===1?'Antwort':'Antworten'} ${g.mit_foto?'· 📷':''} ${g.veroeffentlicht?'<span class="st st3">veröffentlicht</span>':g.bild?'<span class="st st2">Bild, nicht veröffentlicht</span>':g.idee_vorgeschlagen?'<span class="st st1">Idee, kein Bild</span>':'<span class="st st0">abgebrochen</span>'}</summary>
       ${(g.messages||[]).map(m=>`<p class="cm ${m.role==='user'?'u':'a'}"><b>${m.role==='user'?'Person':'Begleiter'}:</b> ${esc(m.content)}${m.idee?` <i>→ Idee: ${esc(m.idee)}</i>`:''}</p>`).join('')}
       ${g.idea_id?`<p><a href="./#idee-${g.idea_id}" target="_blank">Zur veröffentlichten Idee ↗</a></p>`:''}</details>`).join('')||'<p>Noch keine gespeicherten Gespräche.</p>'}
     <h2>Neueste Ideen</h2>
-    ${D.ideas.map(i=>`<div class="idea"${i.hidden?' style="opacity:.5"':''}>${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'<img alt="">'}<span><b>${esc(i.title)}</b><small>${esc(i.place_name||'')} ${esc(i.ortsteil||'')} · ${date(i.created_at)}${i.report_count?` · ⚠️ ${i.report_count}× gemeldet`:''}</small></span>
-      <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button></div>`).join('')||'<p>Noch keine Ideen.</p>'}
+    ${D.ideas.map(i=>`<div class="idea"${i.hidden?' style="opacity:.5"':''}>${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'<img alt="">'}<span><b>${esc(i.title)}</b><small>${esc(i.place_name||'')} ${esc(i.ortsteil||'')} · ${date(i.created_at)}${i.report_count?` · ⚠️ ${i.report_count}× gemeldet`:''}${i.geloest_at?` · <span class="gel">✅ umgesetzt</span>`:''}</small></span>
+      <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button>${i.geloest_at?` <button class="sec" data-iungel="${i.id}" title="Falls jemand die Idee zu Unrecht als umgesetzt gemeldet hat">Umgesetzt zurücknehmen</button>`:''}</div>`).join('')||'<p>Noch keine Ideen.</p>'}
     <p style="margin-top:30px;font-size:13px"><button class="sec" data-logout>Abmelden</button></p>`}
 document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  if(t.dataset.atab){atab=t.dataset.atab;render();document.getElementById('aerger').scrollIntoView();return}
+  const ab=t.closest('.ag');
+  if(ab&&('ahide' in t.dataset||'aungel' in t.dataset)){const a=D.aerger.find(x=>x.id===ab.dataset.aid);
+    if('aungel' in t.dataset&&!confirm('Gelöst-Markierung wirklich zurücknehmen?'))return;
+    const body='ahide' in t.dataset?{aerger:a.id,hidden:!a.hidden}:{aerger:a.id,geloest:false};
+    try{await call('POST',body);if(body.hidden!==undefined){a.hidden=body.hidden;if(!a.hidden){a.report_count=0;a.gruende=[]}}else{a.geloest_at=null;a.geloest_foto=null}
+      render();document.getElementById('aerger').scrollIntoView();toast(body.hidden===true?'Ausgeblendet ✓':body.hidden===false?'Wieder sichtbar ✓ Alte Meldungen sind gelöscht.':'Zurückgenommen ✓')}
+    catch(err){alert(err.message)}return}
+  if(t.dataset.iungel){if(!confirm('Umgesetzt-Markierung wirklich zurücknehmen?'))return;try{await call('POST',{idea:t.dataset.iungel,geloest:false});load()}catch(err){alert(err.message)}return}
   if('reload' in t.dataset){load();return}
   if('logout' in t.dataset){localStorage.removeItem('bvi-admin');sessionStorage.removeItem('bvi-admin');location.reload();return}
   const box=t.closest('.fb');
