@@ -627,3 +627,7 @@ details.nofoto .note{margin:0 0 10px}
 .agbody{font-size:18px;font-weight:600;margin:0 0 4px}.agacts{display:flex;gap:8px;flex-wrap:wrap}.agacts .btn{flex:1}
 .gelbox{border:2px solid #1f8a5b}.gelimg{margin:0}.gelimg img{width:100%;border-radius:12px;display:block}.gelimg figcaption{font-size:13px;color:var(--mute);margin-top:4px}
 .geldet{margin-top:12px}
+.mmok{display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:600}
+.mmok input{width:auto;margin:0}
+.mmbox{margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--card,#eef4f4)}
+.mmdone{margin:12px 0 0;font-weight:700}

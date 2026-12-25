@@ -3,7 +3,7 @@
 // bei Supabase (Edge Functions → Secrets) und sonst nirgends.
 // GET  → Zahlen, alle Rückmeldungen mit Kontaktwünschen, neueste Ideen
 // POST → { feedback: id, status?, answer?, hidden? } · { idea: id, hidden? , geloest?: false }
-//        · { aerger: id, hidden?, geloest?: false }
+//        · { aerger: id, hidden?, geloest?: false, mm?: false }
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
       db.from("feedback_contact").select("*"),
       db.from("ideas").select("id,created_at,title,ortsteil,place_name,vision_url,hidden,report_count,example,geloest_at,geloest_foto").eq("example", false).order("created_at", { ascending: false }).limit(100),
       db.from("gespraeche").select("*").order("updated_at", { ascending: false }).limit(150),
-      db.from("aerger").select("id,created_at,lat,lng,ortsteil,place_name,body,thema,photo_url,idea_id,geloest_at,geloest_foto,hidden,report_count").order("created_at", { ascending: false }).limit(300),
+      db.from("aerger").select("id,created_at,lat,lng,ortsteil,bezirk,place_name,body,thema,photo_url,idea_id,geloest_at,geloest_foto,mm_at,hidden,report_count").order("created_at", { ascending: false }).limit(300),
       db.from("nervt_auch").select("aerger_id"),
       db.from("reports").select("target,reason,created_at").eq("kind", "aerger"),
     ]);
@@ -90,6 +90,7 @@ Deno.serve(async (req) => {
       const id = b[feld] as string, up: Record<string, unknown> = {};
       if (typeof b.hidden === "boolean") up.hidden = b.hidden;
       if (b.hidden === false) up.report_count = 0;
+      if (b.mm === false && tabelle === "aerger") up.mm_at = null;
       if (b.geloest === false) { up.geloest_at = null; up.geloest_foto = null; if (tabelle === "ideas") up.geloest_by = null; }
       if (!Object.keys(up).length) return json({ error: "Nichts zu ändern" }, 400);
       const { error } = await db.from(tabelle).update(up).eq("id", id);

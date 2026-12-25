@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261225b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261225c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -66,6 +66,7 @@ const api={
     (me.demo.comments[id]=me.demo.comments[id]||[]).push({id:uid(),name:name||null,body,created_at:Date.now()});save()},
   async aerger(){if(!LIVE)return [];return (await rest('aerger_public?select=*&order=created_at.desc&limit=300')).map(a=>({...a,created_at:Date.parse(a.created_at)}))},
   async aergerAdd(a){return rest('aerger',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({...a,device:me.device})})},
+  async maengelmelder(id){return rest('rpc/melde_maengelmelder',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device})})},
   async nervtAuch(id,an){return rest('rpc/nervt_mich_auch',{method:'POST',body:JSON.stringify({p_id:id,p_device:me.device,p_an:an})})},
   async aergerZurIdee(id,idea){return rest('rpc/aerger_zur_idee',{method:'POST',body:JSON.stringify({p_id:id,p_idea:idea,p_device:me.device})})},
   async geloest(kind,id,foto){return rest('rpc/melde_geloest',{method:'POST',body:JSON.stringify({p_kind:kind,p_id:id,p_device:me.device,p_foto:foto||null})})},
@@ -959,7 +960,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261225b';
+const APPV='20261225c';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -1015,7 +1016,7 @@ let NV=null;
 // Datei auswählen, ohne festes Eingabefeld (funktioniert auch auf dem iPhone, weil der Klick direkt auslöst)
 function pickPhoto(cam){return new Promise(res=>{const f=document.createElement('input');f.type='file';f.accept='image/*';if(cam)f.capture='environment';f.style.display='none';
   f.addEventListener('change',()=>{res(f.files&&f.files[0]||null);f.remove()});document.body.appendChild(f);f.click()})}
-function openNervt(){NV={photo:null,file:null,place:null,thema:''};$('nv-body').value='';$('nv-err').textContent='';$('nv-mm').hidden=true;drawNv();openSheet('nervt');track('aerger_gestartet',{})}
+function openNervt(){NV={photo:null,file:null,place:null,thema:''};$('nv-body').value='';$('nv-err').textContent='';$('nv-mm').hidden=true;$('nv-mmok').checked=false;drawNv();openSheet('nervt');track('aerger_gestartet',{})}
 function drawNv(){$('nv-photo').classList.toggle('has',!!NV.photo);
   $('nv-photo').innerHTML=NV.photo?`<img src="${NV.photo}" alt="Dein Foto"><button type="button" class="link" id="nv-rm">Anderes Foto</button>`:'<div class="po-btns"><button type="button" class="po-btn" id="nv-cam">Foto machen</button><button type="button" class="po-btn" id="nv-lib">Aus der Mediathek</button></div>';
   $('nv-place').textContent=NV.place?`${NV.place.name?NV.place.name+', ':''}${NV.place.o}`:'Noch kein Ort';
@@ -1038,6 +1039,7 @@ $('nv-go').addEventListener('click',async()=>{if(nvBusy||!NV)return;const body=$
   nvBusy=true;const b=$('nv-go');b.disabled=true;b.textContent=NV.photo?'Foto wird geprüft …':'Wird eingetragen …';err.textContent='';
   try{let photo_url=null,bereinigt=false;if(NV.photo){const r=await api.cleanPhoto(NV.photo);photo_url=r.before;bereinigt=!!r.bereinigt}
     const id=uid();await api.aergerAdd({id,lat:NV.place.lat,lng:NV.place.lng,ortsteil:NV.place.o,bezirk:NV.place.b,place_name:(NV.place.name||'').slice(0,60)||null,body,thema:NV.thema||null,photo_url});
+    if(!$('nv-mm').hidden&&$('nv-mmok').checked)try{await api.maengelmelder(id);track('maengelmelder_gemeldet',{wo:'eintragen'})}catch(e){}
     (me.aerger=me.aerger||[]).unshift(id);save();track('aerger_eingetragen',{mit_foto:!!photo_url,thema:NV.thema||'keins',stadtbezirk:NV.place.b});
     closeSheets();await loadIdeas();if(cur==='karte')drawPins();toast(bereinigt?'Eingetragen! Personen und Kennzeichen haben wir unkenntlich gemacht.':'Eingetragen! Jetzt können andere „Nervt mich auch“ drücken.',4000);openAerger(id)}
   catch(x){err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
@@ -1051,6 +1053,7 @@ function openAerger(id){const a=AERGER.find(x=>x.id===id);if(!a){toast('Gibt es 
    ${a.geloest_at?'':`<div class="agacts"><button class="btn ${auch?'main':'sec'}" id="ag-auch" type="button">😤 Nervt mich auch${a.auch?` · ${a.auch}`:''}</button>
    <button class="btn main" id="ag-idee" type="button">💡 Mach eine Idee draus</button></div>
    <p class="note" style="margin:8px 0 0">Eine Idee zeigt, wie es besser geht, mit KI-Entwurf. So hat das Anliegen viel mehr Gewicht.</p>`}
+   ${a.mm_at?`<p class="mmdone">🏛️ Beim Mängelmelder der Stadt gemeldet · ${ago(Date.parse(a.mm_at))}</p>`:a.geloest_at?'':`<div class="mmbox"><p class="note" style="margin:0 0 8px">Ist das etwas für die Stadt, z. B. Müll, Schlagloch oder kaputte Laterne? Melde es im <a href="https://anliegen.bonn.de" target="_blank" rel="noopener">Mängelmelder</a> und sag hier Bescheid, damit niemand doppelt meldet.</p><button class="btn sec" id="ag-mm" type="button">🏛️ Hab ich beim Mängelmelder gemeldet</button></div>`}
    ${idee?`<button class="link" data-open="${esc(idee.id)}" type="button" style="margin-top:10px">Daraus ist eine Idee geworden: ${esc(idee.title)} →</button>`:''}
    ${a.geloest_at?'':`<details class="abodet" style="margin-top:14px"><summary>Ist das schon behoben?</summary><p class="note" style="margin:0 0 8px">${own?'Du hast es eingetragen und kannst es direkt als gelöst markieren. Mit Foto ist es noch schöner.':'Mach ein Foto, wie es jetzt aussieht. Personen und Kennzeichen machen wir unkenntlich.'}</p>
      <div class="po-btns"><button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:cam">Foto machen</button><button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:lib">Aus der Mediathek</button>${own?`<button type="button" class="po-btn" data-gl="aerger:${esc(a.id)}:ohne">Ohne Foto</button>`:''}</div></details>`}
@@ -1058,6 +1061,7 @@ function openAerger(id){const a=AERGER.find(x=>x.id===id);if(!a){toast('Gibt es 
   openSheet('aerger');track('aerger_angesehen',{eigene:own,geloest:!!a.geloest_at});
   $('ag-x').addEventListener('click',closeSheets);
   const au=$('ag-auch');if(au)au.addEventListener('click',async()=>{const an=!(me.auch||{})[a.id];try{a.auch=await api.nervtAuch(a.id,an);me.auch=me.auch||{};if(an)me.auch[a.id]=1;else delete me.auch[a.id];save();track('nervt_mich_auch',{an});openAerger(a.id)}catch(e){toast('Hat nicht geklappt')}});
+  const mm=$('ag-mm');if(mm)mm.addEventListener('click',async()=>{try{await api.maengelmelder(a.id);a.mm_at=new Date().toISOString();track('maengelmelder_gemeldet',{wo:'aerger'});toast('Danke! Jetzt sehen alle, dass es gemeldet ist.');openAerger(a.id)}catch(e){toast('Hat nicht geklappt')}});
   const ib=$('ag-idee');if(ib)ib.addEventListener('click',()=>{closeSheets();startIdea({lat:a.lat,lng:a.lng,o:a.ortsteil,b:a.bezirk,name:a.place_name||''});W.aerger={id:a.id,body:a.body};track('aerger_idee_gestartet',{})})}
 
 /* ================= Gelöst ================= */

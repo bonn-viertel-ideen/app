@@ -56,6 +56,9 @@ a{color:var(--pri)}
 .ag .noimg{width:84px;height:84px;border-radius:10px;background:var(--card);display:grid;place-items:center;font-size:30px;flex:none}
 .ag div{flex:1;min-width:0}.ag p{margin:4px 0;white-space:pre-wrap}
 .rep{background:#ffe3ea;color:#8a1030;border-radius:10px;padding:6px 10px;font-size:13px;margin:6px 0}
+.bericht{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 14px}.bericht summary{cursor:pointer;font-weight:800}
+.bericht textarea{min-height:260px;font-size:14px;margin:8px 0}
+.mmt{display:inline-block;background:#e3eded;color:var(--deep);border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}
 .gel{display:inline-block;background:var(--pri);color:#fff;border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}
 </style>
 </head>
@@ -68,7 +71,7 @@ a{color:var(--pri)}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
     <button type="submit" class="main" style="width:100%">Anmelden</button>
     <p class="err" id="lerr"></p>
-    <p style="font-size:12px;color:var(--mute)">Version 6</p>
+    <p style="font-size:12px;color:var(--mute)">Version 7</p>
   </form>
 </main>
 <script src="config.js"></script>
@@ -82,20 +85,47 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const KIND={idee:'💡 Idee',problem:'🐞 Problem',lob:'❤️ Lob',sonstiges:'💬 Sonstiges'};
 const ST=['Neu','Angeschaut','In Arbeit','Umgesetzt'];
 const THEMA={muell:'🗑️ Müll',verkehr:'🚗 Verkehr/Parken',gruen:'🌳 Zu wenig Grün',verweilen:'🪑 Kein Ort zum Verweilen',laerm:'🔊 Lärm',kaputt:'🔧 Kaputt',sonstiges:'💬 Sonstiges'};
-let atab='offen';
+let atab='offen',bzeit='30';
 const AT=[['offen','Offen'],['gemeldet','Gemeldet'],['idee','Idee draus'],['geloest','Gelöst'],['aus','Ausgeblendet'],['alle','Alle']];
 const inA=(a,k)=>k==='alle'?true:k==='aus'?a.hidden:a.hidden?false:k==='gemeldet'?a.report_count>0:k==='idee'?!!a.idea_id:k==='geloest'?!!a.geloest_at:!a.idea_id&&!a.geloest_at;
+// Bericht zum Kopieren: was im gewählten Zeitraum am meisten nervt, nach Stadtbezirk (= Bezirksvertretung) und Ortsteil.
+function berichtText(A,z){const now=new Date();let von,bis=now,titel;
+  if(z==='30'){von=new Date(now-30*864e5);titel='den letzten 30 Tagen'}
+  else{const [y,m]=z.split('-').map(Number);von=new Date(y,m-1,1);bis=new Date(y,m,1);titel=von.toLocaleDateString('de-DE',{month:'long',year:'numeric'})}
+  const L=A.filter(a=>!a.hidden&&Date.parse(a.created_at)>=von&&Date.parse(a.created_at)<bis);
+  const geloest=A.filter(a=>!a.hidden&&a.geloest_at&&Date.parse(a.geloest_at)>=von&&Date.parse(a.geloest_at)<bis);
+  if(!L.length&&!geloest.length)return 'In diesem Zeitraum gab es keine Einträge.';
+  const fmt=d=>new Date(d).toLocaleDateString('de-DE');
+  let t=`Das nervt in Bonn: Bericht aus ${titel}\n(${fmt(von)} bis ${fmt(bis-1)}, aus der Bürger-App „Bau dir dein Viertel“, baudirdeinviertel.de)\n\n`;
+  t+=`${L.length} neue ${L.length===1?'Meldung':'Meldungen'}, ${L.reduce((s,a)=>s+a.auch,0)}× „Nervt mich auch“, ${geloest.length} gelöst.\n`;
+  const nach={};L.forEach(a=>{const b=a.bezirk||'Ohne Bezirk';(nach[b]||=[]).push(a)});
+  Object.keys(nach).sort((x,y)=>nach[y].length-nach[x].length).forEach(b=>{const l=nach[b].sort((x,y)=>y.auch-x.auch);
+    t+=`\n— Stadtbezirk ${b} (${l.length}) —\n`;
+    const th={};l.forEach(a=>{const k=THEMA[a.thema]||'💬 Sonstiges';th[k]=(th[k]||0)+1});
+    t+='Themen: '+Object.entries(th).sort((x,y)=>y[1]-x[1]).map(([k,n])=>`${k.replace(/^\S+ /,'')} ${n}`).join(', ')+'\n';
+    l.slice(0,5).forEach((a,i)=>{const st=[a.geloest_at?'gelöst':'',a.mm_at?'beim Mängelmelder gemeldet':'',a.idea_id?'mit Lösungsidee: baudirdeinviertel.de/#idee-'+a.idea_id:''].filter(Boolean).join('; ');
+      t+=`${i+1}. ${[a.place_name,a.ortsteil].filter(Boolean).join(', ')}: „${a.body}“ (${a.auch+1} ${a.auch?'Personen':'Person'}${st?'; '+st:''})\n`});
+    if(l.length>5)t+=`… und ${l.length-5} weitere.\n`});
+  if(geloest.length)t+=`\n✅ Gelöst: `+geloest.map(a=>[a.place_name,a.ortsteil].filter(Boolean).join(', ')).join(' · ')+'\n';
+  return t+'\nDie Zahlen zeigen, wie viele Menschen in der App angegeben haben, dass sie das stört. Es ist keine repräsentative Umfrage.';}
+function berichtHtml(A){const mon=[...new Set(A.map(a=>a.created_at.slice(0,7)))].sort().reverse();
+  return `<details class="bericht" id="bericht"${bzeit!=='30'||document.getElementById('bericht')?.open?' open':''}><summary>📄 Bericht für Bezirksvertretung und Instagram</summary>
+    <p style="font-size:14px;color:var(--mute);margin:6px 0">Die meistgenannten Ärgernisse nach Stadtbezirk. Ausgeblendete Einträge sind nicht dabei. Zum Kopieren und Weiterschicken.</p>
+    <select id="bzeit" style="width:auto"><option value="30"${bzeit==='30'?' selected':''}>Letzte 30 Tage</option>${mon.map(m=>`<option value="${m}"${bzeit===m?' selected':''}>${new Date(m+'-01T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</option>`).join('')}</select>
+    <textarea id="btext" readonly>${esc(berichtText(A,bzeit))}</textarea>
+    <button class="main" data-bcopy>Text kopieren</button></details>`}
 function aergerHtml(){const A=D.aerger||[];
   const list=A.filter(a=>inA(a,atab)).sort((a,b)=>atab==='offen'?b.auch-a.auch||Date.parse(b.created_at)-Date.parse(a.created_at):Date.parse(b.created_at)-Date.parse(a.created_at));
   return `<h2 id="aerger">Das nervt <small style="font-weight:400;font-size:14px;color:var(--mute)">Ärgernisse aus der App · nach 3 Meldungen automatisch ausgeblendet</small></h2>
+  ${berichtHtml(A)}
   <div class="tabs">${AT.map(([k,n])=>`<button data-atab="${k}" class="${atab===k?'on':''}">${n} <span class="badge">${A.filter(a=>inA(a,k)).length}</span></button>`).join('')}</div>
   ${list.map(a=>`<div class="ag${a.hidden?' hid':''}${a.report_count&&!a.hidden?' warn':''}" data-aid="${a.id}">
     ${a.photo_url?`<a href="${esc(a.photo_url)}" target="_blank"><img src="${esc(a.photo_url)}" alt=""></a>`:'<span class="noimg">😤</span>'}
-    <div><div class="top"><span class="kind">${THEMA[a.thema]||'💬 Ohne Thema'}</span><span class="votes" title="So viele haben „Nervt mich auch“ gedrückt">😤 ${a.auch}</span>${a.geloest_at?`<span class="gel">✅ gelöst ${date(a.geloest_at)}</span>`:''}${a.hidden?'<span class="st st0">ausgeblendet</span>':''}<span>${date(a.created_at)}</span></div>
+    <div><div class="top"><span class="kind">${THEMA[a.thema]||'💬 Ohne Thema'}</span><span class="votes" title="So viele haben „Nervt mich auch“ gedrückt">😤 ${a.auch}</span>${a.geloest_at?`<span class="gel">✅ gelöst ${date(a.geloest_at)}</span>`:''}${a.mm_at?`<span class="mmt">🏛️ Mängelmelder ${date(a.mm_at)}</span>`:''}${a.hidden?'<span class="st st0">ausgeblendet</span>':''}<span>${date(a.created_at)}</span></div>
       <p>${esc(a.body)}</p>
       <div class="top">📍 ${esc([a.place_name,a.ortsteil].filter(Boolean).join(', '))} · <a href="https://www.openstreetmap.org/?mlat=${a.lat}&mlon=${a.lng}#map=19/${a.lat}/${a.lng}" target="_blank">Karte ↗</a>${a.idea_id?` · <a href="./#idee-${a.idea_id}" target="_blank">💡 Idee dazu ↗</a>`:''}${a.geloest_foto?` · <a href="${esc(a.geloest_foto)}" target="_blank">Foto „jetzt“ ↗</a>`:''}</div>
       ${a.report_count?`<div class="rep">⚠️ ${a.report_count}× gemeldet${a.gruende.length?': '+a.gruende.map(esc).join(' · '):''}</div>`:''}
-      <div class="row"><button class="sec" data-ahide>${a.hidden?'Wieder einblenden':'Ausblenden'}</button>${a.geloest_at?'<button class="sec" data-aungel>Gelöst zurücknehmen</button>':''}</div></div></div>`).join('')||'<p>Hier ist gerade nichts.</p>'}`}
+      <div class="row"><button class="sec" data-ahide>${a.hidden?'Wieder einblenden':'Ausblenden'}</button>${a.geloest_at?'<button class="sec" data-aungel>Gelöst zurücknehmen</button>':''}${a.mm_at?'<button class="sec" data-aunmm>Mängelmelder zurücknehmen</button>':''}</div></div></div>`).join('')||'<p>Hier ist gerade nichts.</p>'}`}
 let pw=localStorage.getItem('bvi-admin')||sessionStorage.getItem('bvi-admin')||'',D=null,tab='offen';
 const call=async(method,body)=>{let r;try{r=await fetch(`${U}/functions/v1/projekt`,{method,headers:{apikey:K,'x-admin-key':pw,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})}catch(e){throw new Error('Keine Verbindung zu Supabase ('+e.message+')')}
   const j=await r.json().catch(()=>({error:'Keine Antwort'}));if(!r.ok)throw Object.assign(new Error(j.error||'Fehler'),{status:r.status});return j};
@@ -146,12 +176,14 @@ function render(){const s=D.stats;
     <p style="margin-top:30px;font-size:13px"><button class="sec" data-logout>Abmelden</button></p>`}
 document.addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  if('bcopy' in t.dataset){const x=$('btext');try{await navigator.clipboard.writeText(x.value);toast('Kopiert ✓')}catch(_){x.select();document.execCommand('copy');toast('Kopiert ✓')}return}
   if(t.dataset.atab){atab=t.dataset.atab;render();document.getElementById('aerger').scrollIntoView();return}
   const ab=t.closest('.ag');
-  if(ab&&('ahide' in t.dataset||'aungel' in t.dataset)){const a=D.aerger.find(x=>x.id===ab.dataset.aid);
+  if(ab&&('ahide' in t.dataset||'aungel' in t.dataset||'aunmm' in t.dataset)){const a=D.aerger.find(x=>x.id===ab.dataset.aid);
     if('aungel' in t.dataset&&!confirm('Gelöst-Markierung wirklich zurücknehmen?'))return;
-    const body='ahide' in t.dataset?{aerger:a.id,hidden:!a.hidden}:{aerger:a.id,geloest:false};
-    try{await call('POST',body);if(body.hidden!==undefined){a.hidden=body.hidden;if(!a.hidden){a.report_count=0;a.gruende=[]}}else{a.geloest_at=null;a.geloest_foto=null}
+    if('aunmm' in t.dataset&&!confirm('Mängelmelder-Markierung wirklich zurücknehmen?'))return;
+    const body='ahide' in t.dataset?{aerger:a.id,hidden:!a.hidden}:'aunmm' in t.dataset?{aerger:a.id,mm:false}:{aerger:a.id,geloest:false};
+    try{await call('POST',body);if(body.hidden!==undefined){a.hidden=body.hidden;if(!a.hidden){a.report_count=0;a.gruende=[]}}else if(body.mm===false)a.mm_at=null;else{a.geloest_at=null;a.geloest_foto=null}
       render();document.getElementById('aerger').scrollIntoView();toast(body.hidden===true?'Ausgeblendet ✓':body.hidden===false?'Wieder sichtbar ✓ Alte Meldungen sind gelöscht.':'Zurückgenommen ✓')}
     catch(err){alert(err.message)}return}
   if(t.dataset.iungel){if(!confirm('Umgesetzt-Markierung wirklich zurücknehmen?'))return;try{await call('POST',{idea:t.dataset.iungel,geloest:false});load()}catch(err){alert(err.message)}return}
@@ -168,6 +200,7 @@ document.addEventListener('click',async e=>{const t=e.target;
     catch(err){alert(err.message)}return}
   if(t.dataset.ihide){try{await call('POST',{idea:t.dataset.ihide,hidden:t.dataset.h!=='1'});load()}catch(err){alert(err.message)}}});
 function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b3c46;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3500)}
+document.addEventListener('change',e=>{if(e.target.id==='bzeit'){bzeit=e.target.value;$('btext').value=berichtText(D.aerger||[],bzeit)}});
 if(pw)load();
 })();
 </script>
