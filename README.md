@@ -1,6 +1,6 @@
 # Bau dir dein Viertel (App)
 
-Einfache Web-App ohne Build-Werkzeuge: Netlify liefert die Dateien so aus, wie sie hier liegen.
+Einfache Web-App ohne Build-Werkzeuge: GitHub Pages liefert die Dateien so aus, wie sie hier liegen (Domain baudirdeinviertel.de, eingetragen in `CNAME`).
 Ohne Supabase-Daten in `config.js` läuft sie im Demo-Modus (Beispieldaten, Begleiter ohne KI).
 
 ## Einrichtung (einmalig)
@@ -15,7 +15,7 @@ Ohne Supabase-Daten in `config.js` läuft sie im Demo-Modus (Beispieldaten, Begl
    - Supabase: *Edge Functions → Secrets* → `ANTHROPIC_API_KEY` = der Schlüssel.
    - *Edge Functions → Deploy a new function → Via Editor*, Name `begleiter`, Inhalt von `supabase/functions/begleiter/index.ts`.
    - In den Einstellungen der Funktion **„Verify JWT“ ausschalten** (die App schickt den Publishable key, kein Login-Token).
-5. **Netlify:** Repo verbinden, Build command leer lassen, Publish directory leer lassen (bzw. `.`).
+5. **GitHub Pages:** im Repo unter *Settings → Pages* den Branch `main` und den Ordner `/ (root)` wählen. Unter *Custom domain* `baudirdeinviertel.de` eintragen und *Enforce HTTPS* anhaken. Die alte Netlify-Adresse leitet über `_redirects` auf die neue Seite um.
 
 ## Moderation
 - Ab 3 Meldungen wird ein Beitrag automatisch ausgeblendet.
