@@ -117,8 +117,11 @@ async function versand() {
         continue;
       }
       if (!dev.length) { await db.from("abos").update({ geprueft_at: now.toISOString() }).eq("id", a.id); continue; }
-      const { data: own } = await db.from("ideas").select("id,title").in("device", dev).eq("hidden", false).eq("example", false);
-      const ownIds = (own || []).map((i) => i.id);
+      const [{ data: own }, { data: pat }] = await Promise.all([
+        db.from("ideas").select("id,title").in("device", dev).eq("hidden", false).eq("example", false),
+        db.from("ideas").select("id,title").in("pate_device", dev).gt("pate_seen", new Date(Date.now() - 60 * 864e5).toISOString()).eq("hidden", false),
+      ]);
+      const ownIds = Array.from(new Set([...(own || []), ...(pat || [])].map((i) => i.id)));
       let favIds: string[] = [];
       if (p.unterstuetzt) {
         const { data: r } = await db.from("ratings").select("idea_id").in("device", dev);
@@ -127,10 +130,11 @@ async function versand() {
       const all = [...ownIds, ...favIds];
       const lines: { id: string; title: string; own: boolean; what: string[] }[] = [];
       if (all.length) {
-        const [{ data: ideas }, { data: com }, { data: rat }] = await Promise.all([
+        const [{ data: ideas }, { data: com }, { data: rat }, { data: ent }] = await Promise.all([
           db.from("ideas").select("id,title,photo_at,photo_by,antrag_result_at,geloest_at,geloest_by,hidden").in("id", all),
           db.from("comments").select("idea_id,device").in("idea_id", all).eq("hidden", false).gt("created_at", since),
           p.bewertungen && ownIds.length ? db.from("ratings").select("idea_id,device").in("idea_id", ownIds).gt("created_at", since) : Promise.resolve({ data: [] as any[] }),
+          db.from("entwuerfe").select("idea_id,device").in("idea_id", all).eq("hidden", false).eq("erster", false).gt("created_at", since),
         ]);
         for (const i of ideas || []) {
           if (i.hidden) continue;
@@ -140,6 +144,8 @@ async function versand() {
           const r = isOwn ? (rat || []).filter((x) => x.idea_id === i.id && !dev.includes(x.device)).length : 0;
           if (r) what.push(`${r} ${r === 1 ? "neue Bewertung" : "neue Bewertungen"}`);
           if (p.foto && i.photo_at && i.photo_at > since && !dev.includes(i.photo_by)) what.push(isOwn ? "ein Foto aus der Nachbarschaft" : "jetzt mit echtem Foto");
+          const en = (ent || []).filter((x) => x.idea_id === i.id && !dev.includes(x.device)).length;
+          if (en && p.foto) what.push(`${en} ${en === 1 ? "neuer Entwurf" : "neue Entwürfe"}`);
           if (p.politik && i.antrag_result_at && i.antrag_result_at > since) what.push("Neues von der Politik");
           if (i.geloest_at && i.geloest_at > since && !dev.includes(i.geloest_by)) what.push("als umgesetzt gemeldet 🎉");
           if (what.length) lines.push({ id: i.id, title: i.title, own: isOwn, what });

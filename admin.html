@@ -60,6 +60,7 @@ a{color:var(--pri)}
 .bericht textarea{min-height:260px;font-size:14px;margin:8px 0}
 .mmt{display:inline-block;background:#e3eded;color:var(--deep);border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}
 .gel{display:inline-block;background:var(--pri);color:#fff;border-radius:99px;padding:1px 9px;font-weight:800;font-size:12px}
+.entadm{margin:-4px 0 12px 0;padding:0 0 8px}.entadm small{color:var(--mute);display:block;margin:0 0 4px}.entadm summary{cursor:pointer;font-weight:700;font-size:14px}.entgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}.entgrid figure{margin:0}.entgrid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.entgrid figcaption{font-size:12px;line-height:1.4}.entgrid button{font-size:12px;padding:3px 8px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -71,7 +72,7 @@ a{color:var(--pri)}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px"><input type="checkbox" id="keep" style="width:auto"> Auf diesem Gerät merken</label>
     <button type="submit" class="main" style="width:100%">Anmelden</button>
     <p class="err" id="lerr"></p>
-    <p style="font-size:12px;color:var(--mute)">Version 7</p>
+    <p style="font-size:12px;color:var(--mute)">Version 8</p>
   </form>
 </main>
 <script src="config.js"></script>
@@ -172,9 +173,16 @@ function render(){const s=D.stats;
       ${g.idea_id?`<p><a href="./#idee-${g.idea_id}" target="_blank">Zur veröffentlichten Idee ↗</a></p>`:''}</details>`).join('')||'<p>Noch keine gespeicherten Gespräche.</p>'}
     <h2>Neueste Ideen</h2>
     ${D.ideas.map(i=>`<div class="idea"${i.hidden?' style="opacity:.5"':''}>${i.vision_url?`<img src="${esc(i.vision_url)}" alt="">`:'<img alt="">'}<span><b>${esc(i.title)}</b><small>${esc(i.place_name||'')} ${esc(i.ortsteil||'')} · ${date(i.created_at)}${i.report_count?` · ⚠️ ${i.report_count}× gemeldet`:''}${i.geloest_at?` · <span class="gel">✅ umgesetzt</span>`:''}</small></span>
-      <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button>${i.geloest_at?` <button class="sec" data-iungel="${i.id}" title="Falls jemand die Idee zu Unrecht als umgesetzt gemeldet hat">Umgesetzt zurücknehmen</button>`:''}</div>`).join('')||'<p>Noch keine Ideen.</p>'}
+      <a href="./#idee-${i.id}" target="_blank">Ansehen</a> <button class="sec" data-ihide="${i.id}" data-h="${i.hidden?1:0}">${i.hidden?'Einblenden':'Ausblenden'}</button>${i.geloest_at?` <button class="sec" data-iungel="${i.id}" title="Falls jemand die Idee zu Unrecht als umgesetzt gemeldet hat">Umgesetzt zurücknehmen</button>`:''}${i.foto_nachbar&&i.photo_url?` <button class="sec" data-ifotoweg="${i.id}">Nachbar-Foto entfernen</button>`:''}${i.pate?` <button class="sec" data-ipateweg="${i.id}">Patenschaft beenden</button>`:''}</div>${entHtml(i)}`).join('')||'<p>Noch keine Ideen.</p>'}
     <p style="margin-top:30px;font-size:13px"><button class="sec" data-logout>Abmelden</button></p>`}
+function entHtml(i){const l=(i.entwuerfe||[]);const meta=[i.foto_nachbar?'📸 Foto aus der Nachbarschaft'+(i.photo_at?' · '+date(i.photo_at):''):'',i.pate?'🤝 betreut'+(i.pate_name?' von '+esc(i.pate_name):''):'',i.owner_seen?'zuletzt da: '+date(i.owner_seen):'',i.haupt_fest?'Hauptbild festgelegt':''].filter(Boolean).join(' · ');
+  if(!l.length&&!meta)return '';
+  return `<div class="entadm">${meta?`<small>${meta}</small>`:''}${l.length?`<details${l.some(e=>!e.erster&&!e.hidden)?' open':''}><summary>🎨 ${l.filter(e=>!e.hidden).length} Entwürfe${l.some(e=>e.hidden)?` (${l.filter(e=>e.hidden).length} ausgeblendet)`:''}</summary><div class="entgrid">${l.map(e=>`<figure${e.hidden?' style="opacity:.4"':''}><a href="${esc(e.vision_url)}" target="_blank"><img src="${esc(e.vision_url)}" alt=""></a><figcaption>${e.haupt?'⭐ Hauptbild · ':''}♥ ${e.favs} · ${date(e.created_at)}${e.erster?' · erster':''}${e.wunsch?`<br>„${esc(e.wunsch)}“`:''}<br>${e.haupt||e.hidden?'':`<button class="sec" data-ehaupt="${e.id}">Hauptbild</button> `}${e.erster?'':`<button class="sec" data-ehide="${e.id}" data-h="${e.hidden?1:0}">${e.hidden?'Einblenden':'Ausblenden'}</button>`}</figcaption></figure>`).join('')}</div></details>`:''}</div>`}
 document.addEventListener('click',async e=>{const t=e.target;
+  if(t.dataset.ehaupt){try{await call('POST',{entwurf:t.dataset.ehaupt,haupt:true});load()}catch(err){alert(err.message)}return}
+  if(t.dataset.ehide){try{await call('POST',{entwurf:t.dataset.ehide,hidden:t.dataset.h!=='1'});load()}catch(err){alert(err.message)}return}
+  if(t.dataset.ifotoweg){if(!confirm('Foto aus der Nachbarschaft und alle Entwürfe dazu entfernen? Die Idee bekommt ihre alte Skizze zurück, falls es eine gab.'))return;try{await call('POST',{idea:t.dataset.ifotoweg,foto_weg:true});load()}catch(err){alert(err.message)}return}
+  if(t.dataset.ipateweg){if(!confirm('Patenschaft beenden?'))return;try{await call('POST',{idea:t.dataset.ipateweg,pate_weg:true});load()}catch(err){alert(err.message)}return}
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
   if('bcopy' in t.dataset){const x=$('btext');try{await navigator.clipboard.writeText(x.value);toast('Kopiert ✓')}catch(_){x.select();document.execCommand('copy');toast('Kopiert ✓')}return}
   if(t.dataset.atab){atab=t.dataset.atab;render();document.getElementById('aerger').scrollIntoView();return}

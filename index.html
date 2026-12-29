@@ -22,7 +22,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=20261229a">
+<link rel="stylesheet" href="style.css?v=20261229b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -361,6 +361,25 @@
         <p class="note" style="text-align:center;margin:2px 0 0">Die KI kennt den Ort dann nicht. Echte Straßenbilder wie Google Street View dürfen wir dafür nicht verwenden. Die Skizze zeigt deine Idee, nicht den echten Ort.</p>
       </div>
     </div>
+    <div class="sheet" id="studio" role="dialog" aria-labelledby="st-t">
+      <div class="grab"></div>
+      <h3 id="st-t">🎨 Eigener Entwurf</h3>
+      <p class="lead" id="st-lead" style="margin-bottom:10px"></p>
+      <div class="es-stage" id="st-stage">
+        <img id="st-img" alt="Foto oder KI-Entwurf">
+        <div class="vclip" id="st-clip" hidden><img id="st-before" alt="Das echte Foto, wie es heute aussieht"></div>
+        <span class="vhandle" id="st-handle" aria-hidden="true" hidden></span>
+        <div class="aiwait" id="st-wait" hidden><b class="spin"></b><span id="st-wait-t">Die KI malt …</span><small>Das dauert etwa 40 Sekunden.</small></div>
+      </div>
+      <div class="vcmp" id="st-cmp" hidden><input type="range" id="st-r" min="0" max="100" value="50" aria-label="Heute und Entwurf vergleichen"><div><span>← Heute</span><span>Entwurf →</span></div></div>
+      <div class="vvar-row" id="st-var" style="margin-top:10px" hidden></div>
+      <label class="f" for="st-wish" id="st-wl" style="display:block;margin-top:12px">Was soll auf deinem Entwurf zu sehen sein?</label>
+      <textarea id="st-wish" maxlength="300"></textarea>
+      <p class="note" style="margin:6px 0 0">Ein KI-Entwurf, nichts davon ist geplant. Personen und Kennzeichen machen wir automatisch unkenntlich.</p>
+      <p class="err" id="st-err"></p>
+      <div class="row"><button class="btn sec" id="st-x" type="button">Abbrechen</button><button class="btn main" id="st-go" type="button">3 Vorschläge malen</button></div>
+      <button class="btn main" id="st-pub" type="button" style="width:100%;margin-top:10px" hidden>Veröffentlichen</button>
+    </div>
     <div class="sheet" id="quit" role="dialog" aria-labelledby="qu-t">
       <div class="grab"></div>
       <h3 id="qu-t">Idee verwerfen?</h3>
@@ -373,7 +392,7 @@
   </div>
 </div>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
-<script src="config.js?v=20261229a"></script>
-<script src="app.js?v=20261229a"></script>
+<script src="config.js?v=20261229b"></script>
+<script src="app.js?v=20261229b"></script>
 </body>
 </html>

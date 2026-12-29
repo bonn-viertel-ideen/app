@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261229a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261229b',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -198,7 +198,7 @@ $('in-fb').addEventListener('click',()=>{closeSheets();show('feedback');setTimeo
 $('sharebtn').addEventListener('click',()=>shareApp());
 $('back').addEventListener('click',()=>{if(cur==='neu'){if(W&&W.step>1)goStep(W.step-1);else askQuit()}else show(prev)});
 $('closebtn').addEventListener('click',askQuit);
-const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto','teilen','nervt','aerger'];
+const SHEETS=['info','rep','quit','fbsheet','antrag','nofoto','teilen','nervt','aerger','studio'];
 function closeSheets(){$('notice').hidden=true;SHEETS.forEach(i=>{const s=$(i);s.classList.remove('on');s.style.transform=''});$('scrim').classList.remove('on')}
 function openSheet(id){closeSheets();$(id).classList.add('on');$('scrim').classList.add('on')}
 $('scrim').addEventListener('click',closeSheets);
@@ -674,23 +674,104 @@ $('sh-grid').addEventListener('click',async e=>{const b=e.target.closest('[data-
   if(k==='link'){try{await navigator.clipboard.writeText(both);toast('Text mit Link kopiert')}catch(e){toast(url)}return shared(k)}});
 function share(i,src){if(!i)return;openShare(i,src)}
 
-/* ================= Foto nachreichen ================= */
-let lateBusy=false;
-async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.value='';const i=IDEAS.find(x=>x.id===openId);if(!f||!i||lateBusy)return;
-  lateBusy=true;const err=$('d-lateerr');if(err)err.textContent='';const l=loc(i);
-  try{const img=await loadPhoto(f);notice('Die KI malt jetzt die Idee in dein Foto. Das dauert etwa 20 Sekunden. Du kannst das Fenster schließen, die Idee wird danach aktualisiert.');
-    const r=await api.vision({image:img,single:true,wish:[i.title,i.body].filter(Boolean).join('. '),place:(l.n?l.n+', ':'')+'Bonn-'+l.o,w:1024,h:768});
-    const own=me.mine.includes(i.id);if(!own&&!r.before)throw new Error('Das Foto konnte nicht verwendet werden. Versuch es mit einem anderen.');
-    if(own)await api.setImages(i.id,r.before||null,r.after);else{await api.setImagesNachbar(i.id,r.before,r.after);i.foto_nachbar=true;(me.fotos=me.fotos||[]).push(i.id);save()}
-    i.photo_url=r.before||null;i.vision_url=r.after;if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');track('foto_nachgereicht',{von:own?'person':'nachbarschaft',tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5)});
-    $('notice').hidden=true;if(cur==='idee'&&openId===i.id)renderDetail(i);toast(own?'Foto ist drin, die Idee zeigt jetzt deinen echten Ort':'Danke! Dein Foto zeigt jetzt allen, wo die Idee hingehört.',3500);loadIdeas()}
-  catch(x){$('notice').hidden=true;if(err)err.textContent=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
-  finally{lateBusy=false}}
+/* ================= Foto nachreichen und weitere Entwürfe (Entwurf-Studio) ================= */
+async function rpc(name,body){const r=await fetch(`${U}/rest/v1/rpc/${name}`,{method:'POST',headers:H(),body:JSON.stringify({p_device:me.device,...(body||{})})});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok)throw new Error(j&&j.message&&!/^(nicht erlaubt|ungültig)/.test(j.message)?j.message:'Das hat nicht geklappt. Versuch es nochmal.');return j}
+const ideaWish=i=>[i.title,i.body].filter(Boolean).join('. ');
+const placeOf=i=>{const l=loc(i);return (l.n?l.n+', ':'')+'Bonn-'+l.o};
+let S=null;
+function openStudio(i,mode,photo){S={i,mode,photo:photo||null,before:mode==='entwurf'?i.photo_url:null,variants:null,vi:0,busy:false,err:'',wish:'',edits:[]};
+  $('st-wish').value=mode==='foto'?ideaWish(i).slice(0,300):'';$('st-r').value=50;drawStudio();openSheet('studio');track('studio_geoeffnet',{modus:mode})}
+function drawStudio(){if(!S)return;const v=S.variants&&S.variants[S.vi],bef=S.before||S.photo;
+  $('st-t').textContent=S.mode==='foto'?'📸 Foto nachreichen':'🎨 Eigener Entwurf';
+  $('st-lead').textContent=v?'Such dir einen Vorschlag aus. Wenn noch etwas nicht passt, schreib es unten hin.':S.mode==='foto'?'Prüf kurz den Wunsch. Die KI malt dann drei Vorschläge in dein Foto, du suchst dir einen aus.':'Was würdest du hier anders machen? Die KI malt drei Vorschläge auf das echte Foto. Deinen Favoriten zeigen wir bei der Idee, andere können ihn mit ♥ unterstützen.';
+  $('st-img').src=v?v.url:bef;
+  $('st-clip').hidden=!v;$('st-handle').hidden=!v;$('st-cmp').hidden=!v;if(v){if($('st-before').getAttribute('src')!==bef)$('st-before').src=bef;stCmp(+$('st-r').value)}
+  const vs=S.variants||[];$('st-var').hidden=vs.length<2;$('st-var').innerHTML=vs.map((x,k)=>`<button type="button" class="vv${k===S.vi?' on':''}" data-si="${k}" aria-pressed="${k===S.vi}"><img src="${esc(x.url)}" alt=""><span>${esc(x.label||'Vorschlag '+(k+1))}</span></button>`).join('');
+  $('st-wl').textContent=v?'Etwas ändern? (freiwillig)':S.mode==='foto'?'Das wünscht sich die Idee (du kannst es anpassen)':'Was soll auf deinem Entwurf zu sehen sein?';
+  $('st-wish').placeholder=v?'z. B. mehr Bäume, der Brunnen in die Mitte':'z. B. eine kleine Markthalle mit Brunnen davor';
+  $('st-wait').hidden=!S.busy;$('st-err').textContent=S.err||'';
+  $('st-go').textContent=v?'Mit Änderung neu malen':'3 Vorschläge malen';$('st-go').className='btn '+(v?'sec':'main');$('st-go').disabled=S.busy;
+  $('st-pub').hidden=!v;$('st-pub').disabled=S.busy;$('st-pub').textContent=S.mode==='foto'?'Übernehmen':'Veröffentlichen'}
+function stCmp(v){$('st-clip').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('st-handle').style.left=v+'%'}
+$('st-r').addEventListener('input',e=>stCmp(+e.target.value));dragCmp($('st-stage'),$('st-r'),100,'studio');
+$('st-var').addEventListener('click',e=>{const b=e.target.closest('[data-si]');if(!b||!S)return;S.vi=+b.dataset.si;track('variante_gewaehlt',{nr:S.vi+1,wo:'studio'});drawStudio()});
+$('st-x').addEventListener('click',()=>{if(S&&S.variants&&!confirm('Abbrechen? Die Vorschläge gehen dann verloren.'))return;S=null;closeSheets()});
+$('st-go').addEventListener('click',async()=>{if(!S||S.busy)return;const t=$('st-wish').value.trim(),v=S.variants&&S.variants[S.vi],mine=S;
+  if(t.length<3){S.err=v?'Schreib kurz, was anders sein soll.':'Beschreib kurz, was auf dem Entwurf zu sehen sein soll.';drawStudio();return}
+  S.busy=true;S.err='';drawStudio();const t1=Date.now(),modus=v?'anpassung':S.mode==='foto'?'foto_nachgereicht':'weiterer_entwurf';
+  let k=0;$('st-wait-t').textContent=WAITS[0];const tick=setInterval(()=>$('st-wait-t').textContent=WAITS[++k%WAITS.length],3500);
+  try{const wish=S.mode==='entwurf'&&!v?`${ideaWish(S.i)}. Dazu: ${t}`:t;
+    const r=v?await api.vision({before:v.url,edit:true,wish:t,place:placeOf(S.i),w:1024,h:768})
+      :await api.vision({image:S.before?null:S.photo,before:S.before,wish,place:placeOf(S.i),w:1024,h:768});
+    if(S!==mine)return;
+    if(v){v.url=r.after;S.edits.push(t)}
+    else{if(!r.before)throw new Error('Das Foto konnte nicht verwendet werden. Versuch es mit einem anderen.');
+      if(r.bereinigt)toast('Zum Schutz haben wir Personen und Autokennzeichen auf deinem Foto unkenntlich gemacht.');
+      S.before=r.before;S.variants=Array.isArray(r.variants)&&r.variants.length?r.variants:[{url:r.after}];S.vi=0;S.wish=t}
+    $('st-wish').value='';$('st-r').value=50;if(navigator.vibrate)navigator.vibrate([20,40,20]);
+    track('bild_erzeugt',{modus,varianten:v?1:S.variants.length,sekunden:Math.round((Date.now()-t1)/1000)})}
+  catch(x){track('bild_fehler',{modus});if(S===mine)S.err=x.message||'Das hat nicht geklappt. Versuch es nochmal.'}
+  finally{clearInterval(tick);if(S===mine){S.busy=false;drawStudio()}}});
+$('st-pub').addEventListener('click',async()=>{if(!S||S.busy)return;const v=S.variants&&S.variants[S.vi];if(!v)return;const i=S.i,mine=S;S.busy=true;S.err='';drawStudio();
+  try{if(S.mode==='foto'){const own=me.mine.includes(i.id);
+      if(own)await api.setImages(i.id,S.before,v.url);else{await rpc('set_idea_images_nachbar',{p_id:i.id,p_photo:S.before,p_vision:v.url});(me.fotos=me.fotos||[]).push(i.id);save()}
+      track('foto_nachgereicht',{von:own?'person':'nachbarschaft',tage_spaeter:Math.round((Date.now()-new Date(i.created_at||Date.now()))/864e5),aenderungen:S.edits.length});
+      toast(own?'Foto ist drin, die Idee zeigt jetzt deinen echten Ort':'Danke! Dein Foto zeigt jetzt allen, wo die Idee hingehört.',3500)}
+    else{const wunsch=[S.wish,...S.edits].join(' · ').slice(0,300);const id=await rpc('add_entwurf',{p_id:i.id,p_vision:v.url,p_wunsch:wunsch});
+      (me.entw=me.entw||[]).push(id);ENTSEL=id;save();track('entwurf_veroeffentlicht',{aenderungen:S.edits.length});toast('Danke! Dein Entwurf ist jetzt bei der Idee zu sehen.',3500)}
+    S=null;closeSheets();await refreshDetail(i.id)}
+  catch(x){if(S===mine){S.busy=false;S.err=x.message||'Das hat nicht geklappt.';drawStudio()}}});
+async function latePhoto(e){const f=e.target.files&&e.target.files[0];e.target.value='';const i=IDEAS.find(x=>x.id===openId);if(!f||!i)return;
+  try{openStudio(i,'foto',await loadPhoto(f))}catch(x){const err=$('d-lateerr');if(err)err.textContent=x.message||'Das Foto konnte nicht gelesen werden.'}}
+async function refreshDetail(id){await loadIdeas();const f=IDEAS.find(x=>x.id===id);if(f&&cur==='idee'&&openId===id){const y=$('main').scrollTop;renderDetail(f);loadComments(id);$('main').scrollTop=y}}
+
+/* Entwürfe zur Idee: Galerie, Favoriten, Hauptbild */
+let ENT={},ENTSEL=null,DVIS=null;
+const ddk=t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+const pateMine=i=>!!i.pate&&(me.paten||[]).includes(i.id);
+const darf=i=>me.mine.includes(i.id)||pateMine(i);
+async function loadEnt(i){if(!$('d-ent'))return;let l=[];try{l=await rest(`entwuerfe_public?idea_id=eq.${encodeURIComponent(i.id)}&order=created_at.asc`)}catch(e){}
+  if(openId!==i.id)return;ENT[i.id]=l||[];drawEnt(i)}
+function showVis(i,url){DVIS=url&&url!==i.vision_url?url:null;const dv=$('dv'),sv=$('dbig')&&$('dbig').querySelector('svg');if(dv&&sv)sv.innerHTML=sceneSVG(DVIS?{...i,vision_url:DVIS}:i,{cmp:+dv.value,key:'dv'})}
+function drawEnt(i){const el=$('d-ent');if(!el)return;const l=ENT[i.id]||[],mgr=darf(i);
+  const add='<button class="btn sec entadd" id="d-entadd">🎨 Eigenen Entwurf machen</button>';
+  if(l.length<2){el.innerHTML=`<div class="entbox solo"><p class="note" style="margin:0 0 8px">Andere Idee für diesen Ort? Mach deinen eigenen Entwurf auf demselben Foto.</p>${add}</div>`;$('d-entadd').addEventListener('click',()=>openStudio(i,'entwurf'));return}
+  const sel=l.find(e=>e.id===ENTSEL)||l.find(e=>e.haupt)||l[0],fav=!!(me.efav||{})[sel.id];
+  el.innerHTML=`<div class="entbox"><h3>🎨 ${l.length} Entwürfe</h3><p class="note" style="margin:0 0 8px">Tipp einen an, dann siehst du ihn oben. Mit ♥ unterstützt du deinen Favoriten.${i.haupt_fest?'':' Der Entwurf mit den meisten Herzen wird automatisch das Hauptbild.'}</p>
+   <div class="entrow">${l.map((e,k)=>`<button class="ent${e.id===sel.id?' on':''}" data-ent="${esc(e.id)}" aria-pressed="${e.id===sel.id}"><img src="${esc(e.vision_url)}" alt="Entwurf ${k+1}">${e.haupt?'<b class="enthb">Hauptbild</b>':''}<span>♥ ${e.favs}</span></button>`).join('')}</div>
+   <p class="entw">${sel.wunsch?`„${esc(sel.wunsch)}“`:sel.erster?'Der erste Entwurf zum Foto':''} <small>${ddk(Date.parse(sel.created_at))}</small></p>
+   <div class="entact"><button class="btn ${fav?'main':'sec'}" id="d-efav">${fav?'♥ Dein Favorit':'♡ Favorit'}</button>${mgr&&!sel.haupt?'<button class="btn sec" id="d-ehaupt">⭐ Als Hauptbild</button>':''}</div>
+   ${mgr&&!sel.erster?'<button class="link" id="d-eweg">Diesen Entwurf entfernen</button>':''}${add}</div>`;
+  showVis(i,sel.vision_url);
+  el.querySelector('.entrow').addEventListener('click',e=>{const b=e.target.closest('[data-ent]');if(!b)return;ENTSEL=b.dataset.ent;track('entwurf_angesehen',{});drawEnt(i)});
+  $('d-entadd').addEventListener('click',()=>openStudio(i,'entwurf'));
+  $('d-efav').addEventListener('click',async()=>{const on=!fav;me.efav=me.efav||{};try{await rpc('fav_entwurf',{p_entwurf:sel.id,p_an:on});if(on)me.efav[sel.id]=1;else delete me.efav[sel.id];save();track('entwurf_favorit',{an:on});await refreshDetail(i.id)}catch(x){toast(x.message,3500)}});
+  const h=$('d-ehaupt');if(h)h.addEventListener('click',async()=>{try{await rpc('set_haupt',{p_entwurf:sel.id});track('hauptbild_festgelegt',{wer:me.mine.includes(i.id)?'person':'pate'});toast('Das ist jetzt das Hauptbild.');await refreshDetail(i.id)}catch(x){toast(x.message,3500)}});
+  const w=$('d-eweg');if(w)w.addEventListener('click',async()=>{if(!confirm('Diesen Entwurf entfernen? Er ist dann für alle weg.'))return;try{await rpc('entwurf_entfernen',{p_entwurf:sel.id});ENTSEL=null;track('entwurf_entfernt',{});toast('Entwurf entfernt');await refreshDetail(i.id)}catch(x){toast(x.message,3500)}})}
+
+/* Verlauf: was wann dazukam, ohne Namen */
+const LOGT={foto:'📸 Foto ergänzt',foto_nachbar:'📸 Foto aus der Nachbarschaft',entwurf:'🎨 Neuer Entwurf',entwurf_entfernt:'🗑️ Ein Entwurf wurde entfernt',haupt_auto:'⭐ Neues Hauptbild: der Entwurf mit den meisten Herzen',haupt_fest:'⭐ Hauptbild festgelegt',foto_entfernt:'↩️ Foto aus der Nachbarschaft zurückgenommen',pate:'🤝 Jemand kümmert sich jetzt um die Idee',pate_ende:'🤝 Betreuung beendet'};
+async function loadLog(i){if(!$('d-log'))return;let l=[];try{l=await rest(`idea_log_public?idea_id=eq.${encodeURIComponent(i.id)}&order=created_at.asc`)}catch(e){return}
+  const el=$('d-log');if(openId!==i.id||!el||!l||!l.length)return;
+  el.innerHTML=`<details class="vlog"${l.length<=4?' open':''}><summary>Verlauf <small>${l.length}</small></summary><ul>${l.map(x=>`<li><span>${ddk(Date.parse(x.created_at))}</span>${LOGT[x.art]||'🛠️ Vom Projektteam angepasst'}</li>`).join('')}</ul></details>`}
 $('late-cam').addEventListener('change',latePhoto);$('late-lib').addEventListener('change',latePhoto);
 
 /* ================= Bürgerantrag (§ 24 GO NRW) ================= */
 const ANTRAG_FORM='https://formulare.bonn.de/metaform/Form-Solutions/sid/assistant/61e67f2ef5d43b481498169f';
 const ANTRAG_INFO='https://www.bonn.de/vv/produkte/buergerantrag-anregungen-und-beschwerden-gemaess-24-gemeindeordnung-nrw.php';
+function rvBox(i,own){if(!own||!i.foto_nachbar||!i.photo_at||(me.fotoOk||{})[i.id])return '';const bis=Date.parse(i.photo_at)+14*day;if(Date.now()>bis)return '';
+  return `<div class="box rvbox"><h3 style="margin-top:0">📸 Neues Foto aus der Nachbarschaft</h3><p style="margin:0 0 4px">Jemand hat ein Foto von deinem Ort beigesteuert, und die KI hat deine Idee hineingemalt. Passt das?</p><p class="note" style="margin:0">Bis ${ddk(bis)} kannst du es wieder entfernen. Sagst du nichts, bleibt es.</p><div class="row"><button class="btn sec" id="d-fweg">Foto entfernen</button><button class="btn main" id="d-fok">Passt, danke!</button></div></div>`}
+function pateBox(i,own,pm){if(i.example||own)return '';
+  if(pm)return `<div class="box patebox"><h3 style="margin-top:0">🤝 Du kümmerst dich um diese Idee</h3><p style="margin:0 0 6px">Du kannst das Hauptbild festlegen, Entwürfe entfernen und die Idee als Bürgerantrag einreichen. Kommt die Person zurück, die sie eingereicht hat, hat sie wieder Vorrang.</p><button class="link" id="d-pend">Nicht mehr kümmern</button></div>`;
+  if(!i.verwaist)return '';
+  return `<div class="box patebox"><h3 style="margin-top:0">🤝 Magst du dich um diese Idee kümmern?</h3><p style="margin:0 0 8px">Wer sie eingereicht hat, war seit über 30 Tagen nicht mehr da. Als Pate oder Patin legst du das Hauptbild fest, kümmerst dich um Entwürfe und kannst die Idee als Bürgerantrag einreichen. Kommt die Person zurück, hat sie wieder Vorrang.</p><label class="vh" for="d-pname">Dein Vorname (freiwillig)</label><input class="t" id="d-pname" maxlength="30" placeholder="Vorname (freiwillig, wird angezeigt)"><button class="btn main" id="d-pate" style="margin-top:8px;width:100%">Ich kümmere mich</button></div>`}
+function bindRvPate(i){
+  const ok=$('d-fok');if(ok)ok.addEventListener('click',()=>{(me.fotoOk=me.fotoOk||{})[i.id]=1;save();track('nachbarfoto_bestaetigt',{});renderDetail(i);loadComments(i.id);toast('Schön! Das Foto bleibt.')});
+  const fw=$('d-fweg');if(fw)fw.addEventListener('click',async()=>{if(!confirm('Foto und Entwurf aus der Nachbarschaft entfernen? Dann ist wieder Platz für ein neues Foto.'))return;try{await rpc('nachbar_foto_entfernen',{p_id:i.id});track('nachbarfoto_entfernt',{});toast('Foto entfernt');await refreshDetail(i.id)}catch(x){toast(x.message,4000)}});
+  const pt=$('d-pate');if(pt)pt.addEventListener('click',async()=>{try{await rpc('pate_werden',{p_id:i.id,p_name:$('d-pname').value.trim()||null});(me.paten=me.paten||[]).push(i.id);save();track('pate_geworden',{});toast('Danke, dass du dich kümmerst! Neues zur Idee siehst du unter „Meine“.',4000);await refreshDetail(i.id)}catch(x){toast(x.message,4000)}});
+  const pe=$('d-pend');if(pe)pe.addEventListener('click',async()=>{if(!confirm('Nicht mehr um diese Idee kümmern?'))return;try{await rpc('pate_beenden',{p_id:i.id});me.paten=(me.paten||[]).filter(x=>x!==i.id);save();track('pate_beendet',{});await refreshDetail(i.id)}catch(x){toast(x.message,4000)}})}
 function mmbBox(i,own){if(i.example)return '';const ok=mmbOk(i);if(!own&&!ok)return '';
   const c=(v,t)=>`<li class="${v===true?'y':v===false?'n':'q'}">${v===true?'✓':v===false?'✗':'?'} ${t}</li>`;
   const k=i.kosten,kOk=k==='bis2000'||k==='bis10000'?true:k==='ueber10000'?false:null;
@@ -836,7 +917,7 @@ async function openIdea(id){openId=id;track('idee_angesehen',{via_link:location.
   const i=IDEAS.find(x=>x.id===id);
   if(!i){toast('Diese Idee gibt es nicht mehr');show('ideen');return}
   const nw=watched().includes(i)?newsOf(i):null;show('idee');renderDetail(i,nw);markSeen(i);checkNews();loadComments(id)}
-function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0;
+function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.includes(i.id),st=i.status||0,pm=pateMine(i),mgr=own||pm;if(!(ENT[i.id]||[]).some(e=>e.id===ENTSEL))ENTSEL=null;DVIS=null;
   const dd=t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
   const TL=[['Veröffentlicht','Die Idee ist auf der Karte und für alle sichtbar.',true],
     ['Unterstützung sammeln',i.ratings?`${i.ratings} ${i.ratings===1?'Bewertung':'Bewertungen'} bisher. Je mehr, desto mehr Gewicht.`:'Teilen und bewerten gibt der Idee Gewicht.',i.ratings>0],
@@ -848,14 +929,14 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
     <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`
     :!own&&!i.example&&!i.photo_url?`<div class="box real latebox"><h3 style="margin-top:0">📸 Kommst du dort vorbei?</h3><p style="margin:0 0 4px">Diese Idee hat noch kein echtes Foto. Steuer eins bei, dann malt die KI die Idee in den echten Ort, und alle sehen, wo sie hingehört. Personen und Kennzeichen machen wir automatisch unkenntlich.</p>
     <div class="po-btns"><label class="po-btn" for="late-cam" id="d-latecam">Foto machen</label><label class="po-btn" for="late-lib" id="d-latelib">Aus der Mediathek</label></div><p class="err" id="d-lateerr"></p></div>`:'';
-  const abox=own&&!i.example?`<div class="box abox"><h3>Bei der Stadt einbringen</h3>${i.antrag_at
+  const abox=mgr&&!i.example?`<div class="box abox"><h3>Bei der Stadt einbringen</h3>${i.antrag_at
       ?`<p class="done">✓ Als Bürgerantrag eingereicht am ${dd(i.antrag_at)}</p><p class="note">${i.antrag_result?'Ergebnis eingetragen. Danke!':'Trag hier ein, was bei der Beratung herausgekommen ist.'}</p><button class="btn sec" id="d-antrag">${i.antrag_result?'Ergebnis ändern':'Ergebnis eintragen'}</button>`
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   const shl=own?(i.vision_url?'Mein Bild teilen':'Meine Idee teilen'):(i.vision_url?'Bild teilen':'Idee teilen');
   $('detail').innerHTML=`${nw?`<p class="newsin">🔔 Seit deinem letzten Besuch: ${esc(nw.join(', '))}</p>`:''}<div class="dt"><div class="bigwrap">${i.vision_url?`<button class="shpill onimg" data-share="${esc(i.id)}" data-src="detail_bild">${SHIC}Teilen</button>`:''}<div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div></div>
-  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>← Heute</span><span>KI-Entwurf →</span></div></div>':''}
+  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>← Heute</span><span>KI-Entwurf →</span></div></div>':''}${i.photo_url&&i.vision_url&&!i.example?'<div id="d-ent"></div>':''}
   ${i.vision_url?`<p class="credit">${i.photo_url?'Links das echte Foto, rechts ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant. Zum Vergleichen auf dem Bild hin und her ziehen.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.foto_nachbar?' 📸 Foto aus der Nachbarschaft.':''}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
-  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
+  <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span>${i.pate?`<span>· 🤝 betreut von ${i.pate_name?esc(i.pate_name):'jemandem aus der Nachbarschaft'}</span>`:''}</div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
   <div class="tags" style="margin:0 0 6px"><span class="cat">${esc(i.category||catOf(i.needs||[],i.items||[]))}</span>${(i.needs||[]).map(n=>`<span>${esc(n)}</span>`).join('')}${(i.who||[]).map(n=>`<span>für ${esc(n)}</span>`).join('')}</div>
@@ -864,7 +945,7 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
    <div>${starRow(i)} <span class="note">· ${Math.min(i.ratings,GOAL)} von ${GOAL} Bewertungen bis zur beliebten Idee</span></div>
    <div class="goal" style="margin:8px 0 0;padding:0;background:none"><div class="tr"><b style="width:${Math.max(4,Math.min(100,i.ratings/GOAL*100))}%"></b></div></div></div>
   <div class="links"><button class="btn main" id="d-share" style="flex:1">${SHIC}${shl}</button><a class="btn sec" href="https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}" target="_blank" rel="noopener">In Google Maps</a></div>
-  ${i.geloest_at?`<div class="box gelbox"><h3 style="margin-top:0">✅ Umgesetzt!</h3>${i.geloest_foto?`<figure class="gelimg"><img src="${esc(i.geloest_foto)}" alt="So sieht es jetzt aus"><figcaption>So sieht es jetzt aus · ${dd(i.geloest_at)}</figcaption></figure>`:`<p style="margin:0">Am ${dd(i.geloest_at)} als gelöst gemeldet.</p>`}</div>`:''}${late}${mmbBox(i,own)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol>${!i.example&&!i.geloest_at?`<details class="abodet geldet"><summary>Ist das schon umgesetzt? 🎉</summary><p class="note" style="margin:0 0 8px">${own?'Melde es als gelöst, am besten mit einem Foto, wie es jetzt aussieht.':'Mach ein Foto, wie es jetzt aussieht. Personen und Kennzeichen machen wir unkenntlich.'}</p><div class="po-btns"><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:cam">Foto machen</button><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:lib">Aus der Mediathek</button>${own?`<button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:ohne">Ohne Foto</button>`:''}</div></details>`:''}</div>
+  ${i.geloest_at?`<div class="box gelbox"><h3 style="margin-top:0">✅ Umgesetzt!</h3>${i.geloest_foto?`<figure class="gelimg"><img src="${esc(i.geloest_foto)}" alt="So sieht es jetzt aus"><figcaption>So sieht es jetzt aus · ${dd(i.geloest_at)}</figcaption></figure>`:`<p style="margin:0">Am ${dd(i.geloest_at)} als gelöst gemeldet.</p>`}</div>`:''}${rvBox(i,own)}${late}${pateBox(i,own,pm)}${mmbBox(i,mgr)}${abox}<div class="box"><h3>Was passiert damit?</h3><ol class="tl on">${tl}</ol><div id="d-log"></div>${!i.example&&!i.geloest_at?`<details class="abodet geldet"><summary>Ist das schon umgesetzt? 🎉</summary><p class="note" style="margin:0 0 8px">${own?'Melde es als gelöst, am besten mit einem Foto, wie es jetzt aussieht.':'Mach ein Foto, wie es jetzt aussieht. Personen und Kennzeichen machen wir unkenntlich.'}</p><div class="po-btns"><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:cam">Foto machen</button><button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:lib">Aus der Mediathek</button>${own?`<button type="button" class="po-btn" data-gl="idee:${esc(i.id)}:ohne">Ohne Foto</button>`:''}</div></details>`:''}</div>
   <div class="box"><h3>Kommentare</h3><div id="cms"><p class="note">Lade …</p></div>
    <form class="cform" id="cform"><label class="vh" for="c-name">Dein Vorname (freiwillig)</label><input class="t" id="c-name" maxlength="30" placeholder="Vorname oder Spitzname (freiwillig)">
    <label class="vh" for="c-body">Kommentar</label><textarea id="c-body" maxlength="1000" placeholder="Was denkst du? Wen sollte man noch fragen?"></textarea>
@@ -873,7 +954,8 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
   $('d-share').addEventListener('click',()=>share(i));
   const da=$('d-antrag');if(da)da.addEventListener('click',()=>openAntrag(i));
   bindMmb(i);
-  const dv=$('dv');if(dv){dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});dragCmp($('dbig'),dv,360,'detail')}
+  const dv=$('dv');if(dv){dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(DVIS?{...i,vision_url:DVIS}:i,{cmp:+dv.value,key:'dv'})});dragCmp($('dbig'),dv,360,'detail')}
+  loadEnt(i);loadLog(i);bindRvPate(i);
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
     me.rated[i.id]=n;save();try{await api.rate(i.id,n);track('idee_bewertet',{sterne:n,beispiel:!!i.example});toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
     await loadIdeas();const fresh=IDEAS.find(x=>x.id===i.id);if(fresh&&cur==='idee'){const y=$('main').scrollTop;renderDetail(fresh);loadComments(i.id);$('main').scrollTop=y}});
@@ -940,13 +1022,14 @@ $('fb-go').addEventListener('click',async()=>{if(fbSending)return;const body=$('
 
 /* ================= Meine ================= */
 async function drawMine(){await loadIdeas();const l=IDEAS.filter(i=>me.mine.includes(i.id));
-  const fav=IDEAS.filter(i=>!i.example&&me.rated[i.id]&&!me.mine.includes(i.id)),news=checkNews()||[];
+  const pat=IDEAS.filter(i=>pateMine(i)),fav=IDEAS.filter(i=>!i.example&&me.rated[i.id]&&!me.mine.includes(i.id)&&!pateMine(i)),news=checkNews()||[];
   const badge=i=>{const n=newsOf(i);return n?`<p class="newsin small">🔔 ${esc(n.join(', '))}</p>`:''};
   const noPhoto=l.filter(i=>!i.photo_url).length;
   let h=`<div class="mehead"><h2>Meine</h2><p>Deine Ideen und die Ideen, die du unterstützt. Ein 🔔 zeigt, was sich seit deinem letzten Blick getan hat.</p></div>`;
   h+=`<h3 class="mesec">Meine Ideen${l.length?` <small>${l.length}</small>`:''}</h3>`;
   h+=l.length?(noPhoto?`<p class="hint">📸 ${noPhoto===1?'Eine deiner Ideen hat':`${noPhoto} deiner Ideen haben`} noch kein Foto. Mit Foto bekommen Ideen deutlich mehr Unterstützung: Idee öffnen und Foto nachreichen.</p>`:'')+l.map(i=>badge(i)+card(i)).join(''):
     '<div class="empty"><h3>Noch keine eigene Idee</h3><p>Mach ein Foto von einer Ecke, die dich stört, oder such einen Ort. Der Begleiter hilft dir weiter.</p><button class="btn main" id="gonew" style="margin-top:8px">Idee starten</button></div>';
+  if(pat.length)h+=`<h3 class="mesec">Um diese kümmere ich mich <small>${pat.length}</small></h3>`+pat.map(i=>badge(i)+card(i)).join('');
   h+=`<h3 class="mesec">Von mir unterstützt${fav.length?` <small>${fav.length}</small>`:''}</h3>`;
   h+=fav.length?fav.map(i=>badge(i)+card(i)).join(''):'<p class="note">Wenn du eine Idee mit Sternen bewertest, landet sie hier. So siehst du, was aus ihr wird.</p>';
   h+=`<div class="box abobox" id="abobox"></div>`;
@@ -966,7 +1049,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261229a';
+const APPV='20261229b';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}
@@ -982,6 +1065,7 @@ checkVersion();document.addEventListener('visibilitychange',()=>{if(!document.hi
 track('app_geoeffnet',{einstieg:location.hash.startsWith('#idee-')?'geteilte_idee':location.hash.startsWith('#abo')?'mail':location.hash?location.hash.slice(1,20):'start',
   von:document.referrer?(()=>{try{return new URL(document.referrer).hostname}catch(e){return''}})():''});
 loadIdeas().then(()=>{route();if(cur==='karte')drawPins();checkNews()});
+if(LIVE&&(me.mine.length||(me.paten||[]).length))rpc('lebenszeichen').catch(()=>{});
 // Erst die Karte zeigen, aber die Adresse (z. B. #idee-…) nicht überschreiben, damit route() sie noch öffnen kann
 show('karte',{nohash:true});
 /* ================= E-Mail-Benachrichtigung ================= */
@@ -1083,16 +1167,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-gl]'
 
 /* ================= Neuigkeiten ================= */
 // Merkt sich pro eigener und unterstützter Idee den letzten gesehenen Stand (nur auf diesem Gerät) und zeigt, was seitdem passiert ist.
-const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0,g:!!i.geloest_at});
+const snap=i=>({r:i.ratings||0,c:i.comments||0,p:!!i.photo_url,a:i.answer||'',t:i.antrag_result||'',s:i.status||0,g:!!i.geloest_at,e:i.entwuerfe||0});
 function newsOf(i){const o=(me.seen||{})[i.id];if(!o)return null;const n=snap(i),own=me.mine.includes(i.id),out=[];
   if(n.c>o.c)out.push(`${n.c-o.c} ${n.c-o.c===1?'neuer Kommentar':'neue Kommentare'}`);
   if(own&&n.r>o.r)out.push(`${n.r-o.r} ${n.r-o.r===1?'neue Bewertung':'neue Bewertungen'}`);
   if(n.p&&!o.p&&!(me.fotos||[]).includes(i.id))out.push(own?'ein Foto aus der Nachbarschaft':'jetzt mit Foto');
+  if(o.e!=null&&n.e>o.e)out.push(`${n.e-o.e} ${n.e-o.e===1?'neuer Entwurf':'neue Entwürfe'}`);
   if(n.a!==o.a&&n.a)out.push('Antwort vom Projektteam');
   if(n.t!==o.t&&n.t)out.push('Neues von der Politik');
   if(n.g&&!o.g)out.push('als umgesetzt gemeldet 🎉');
   return out.length?out:null}
-const watched=()=>IDEAS.filter(i=>!i.example&&(me.mine.includes(i.id)||me.rated[i.id]));
+const watched=()=>IDEAS.filter(i=>!i.example&&(me.mine.includes(i.id)||me.rated[i.id]||(me.paten||[]).includes(i.id)));
 function markSeen(i){if(!i)return;me.seen=me.seen||{};me.seen[i.id]=snap(i);save()}
 function checkNews(){me.seen=me.seen||{};let ch=false;const list=[];
   watched().forEach(i=>{if(!me.seen[i.id]){me.seen[i.id]=snap(i);ch=true;return}const n=newsOf(i);if(n)list.push([i,n])});
