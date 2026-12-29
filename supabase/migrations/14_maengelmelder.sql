@@ -10,7 +10,8 @@ end $$;
 revoke all on function public.melde_maengelmelder(uuid, text) from public;
 grant execute on function public.melde_maengelmelder(uuid, text) to anon, authenticated;
 
-create or replace view public.aerger_public as
+drop view if exists public.aerger_public;
+create view public.aerger_public as
 select a.id, a.created_at, a.lat, a.lng, a.ortsteil, a.bezirk, a.place_name, a.body, a.thema, a.photo_url,
        a.idea_id, a.geloest_at, a.geloest_foto,
        (select count(*) from public.nervt_auch n where n.aerger_id = a.id)::int as auch,

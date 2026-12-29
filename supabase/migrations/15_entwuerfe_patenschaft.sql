@@ -232,7 +232,8 @@ revoke all on function public.pate_beenden(uuid, text) from public;
 grant execute on function public.pate_beenden(uuid, text) to anon, authenticated;
 
 -- Öffentliche Sichten
-create or replace view public.entwuerfe_public as
+drop view if exists public.entwuerfe_public;
+create view public.entwuerfe_public as
 select e.id, e.idea_id, e.created_at, e.vision_url, e.wunsch, e.erster,
        (select count(*) from public.entwurf_favs f where f.entwurf_id = e.id)::int as favs,
        (e.vision_url = i.vision_url) as haupt
@@ -240,7 +241,8 @@ from public.entwuerfe e join public.ideas i on i.id = e.idea_id
 where not e.hidden and not i.hidden;
 grant select on public.entwuerfe_public to anon, authenticated;
 
-create or replace view public.idea_log_public as
+drop view if exists public.idea_log_public;
+create view public.idea_log_public as
 select l.idea_id, l.created_at, l.art from public.idea_log l join public.ideas i on i.id = l.idea_id where not i.hidden;
 grant select on public.idea_log_public to anon, authenticated;
 
