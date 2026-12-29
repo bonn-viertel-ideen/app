@@ -35,7 +35,7 @@ const SID=uid();
 function track(event,props={}){if(!CFG.posthogKey)return;
   try{fetch('https://eu.i.posthog.com/i/v0/e/',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({api_key:CFG.posthogKey,event,distinct_id:SID,properties:Object.assign({$process_person_profile:false,$geoip_disable:true,
-      app_version:'20261225c',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
+      app_version:'20261229a',home_screen:matchMedia('(display-mode: standalone)').matches||!!navigator.standalone,mobil:matchMedia('(pointer:coarse)').matches},props)})}).catch(()=>{})}catch(e){}}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(me))}catch(e){try{me.photos={};localStorage.setItem(LS,JSON.stringify(me))}catch(e2){}}};
 save();
 const day=864e5;
@@ -134,7 +134,7 @@ const handle=(x,k)=>`<path d="M${x} 0V270" stroke="#fff" stroke-width="3"/><circ
 function sceneSVG(idea,o={}){
   const vis=idea.vision||idea.vision_url;
   if(vis){const bef=idea.before||idea.photo_url||o.photo;
-    if(o.cmp!=null&&bef)return imgT(bef)+`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${imgT(vis)}</g>`+handle(o.cmp);
+    if(o.cmp!=null&&bef)return imgT(vis)+`<defs><clipPath id="cl-${o.key}"><rect width="${o.cmp}" height="270"/></clipPath></defs><g clip-path="url(#cl-${o.key})">${imgT(bef)}</g>`+handle(o.cmp);
     return imgT(vis)}
   const items=(idea.items||[]).filter(okItem);
   const it=items.map((t,i)=>({...t,i})).sort((a,b)=>a.y-b.y);
@@ -488,8 +488,14 @@ function render3(){
   $('w3-real').hidden=!(W.vision&&!W.photo&&!W.gen);$('w3-again').hidden=!W.vision||W.gen;
   w3Btn();
   if(cmp)setCmp(+$('cmpr').value)}
-function setCmp(v){$('vclip').style.clipPath=`inset(0 ${100-v}% 0 0)`}
-$('cmpr').addEventListener('input',e=>setCmp(+e.target.value));
+function setCmp(v){$('vclip').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('vhandle').style.left=v+'%'}
+/* Vergleich direkt auf dem Bild ziehen (der Regler darunter bleibt) */
+function dragCmp(el,range,max,wo){if(!el||el.dataset.drag)return;el.dataset.drag=1;el.classList.add('cmpdrag');let on=false,moved=false;
+  const set=e=>{const r=el.getBoundingClientRect();const f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));range.value=Math.round(f*max);range.dispatchEvent(new Event('input'))};
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button,a')||range.closest('[hidden]'))return;on=true;moved=false;el.setPointerCapture&&el.setPointerCapture(e.pointerId);set(e)});
+  el.addEventListener('pointermove',e=>{if(!on)return;moved=true;set(e)});
+  const end=()=>{if(on&&moved)track('vergleich_gezogen',{wo});on=false};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
+$('cmpr').addEventListener('input',e=>setCmp(+e.target.value));dragCmp($('vstage'),$('cmpr'),100,'entwurf');
 $('vvar-row').addEventListener('click',e=>{const b=e.target.closest('[data-vi]');if(!b||!W||!W.variants)return;W.vi=+b.dataset.vi;W.vision=W.variants[W.vi].url;track('variante_gewaehlt',{nr:W.vi+1});render3()});
 $('w3-wish').addEventListener('input',()=>{W.wish=$('w3-wish').value;if(W.err){W.err=''}render3()});
 async function paint(fix){if(!W||W.gen)return;const wish=$('w3-wish').value.trim()||W.wish.trim();
@@ -847,8 +853,8 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
       :`<p class="note" style="margin:0">Mit einem Bürgerantrag kommt deine Idee offiziell auf die Tagesordnung der Bonner Politik. Wir helfen dir, ihn vorzubereiten.</p><button class="btn main" id="d-antrag">Als Bürgerantrag einreichen</button>`}</div>`:'';
   const shl=own?(i.vision_url?'Mein Bild teilen':'Meine Idee teilen'):(i.vision_url?'Bild teilen':'Idee teilen');
   $('detail').innerHTML=`${nw?`<p class="newsin">🔔 Seit deinem letzten Besuch: ${esc(nw.join(', '))}</p>`:''}<div class="dt"><div class="bigwrap">${i.vision_url?`<button class="shpill onimg" data-share="${esc(i.id)}" data-src="detail_bild">${SHIC}Teilen</button>`:''}<div class="big" id="dbig">${i.vision_url&&i.photo_url?`<svg viewBox="0 0 360 270" role="img" aria-label="Vorher und nachher">${sceneSVG(i,{cmp:180,key:'dv'})}</svg>`:mini(i,'d'+i.id,me.photos[i.id])}</div></div>
-  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>KI-Entwurf</span><span>Heute</span></div></div>':''}
-  ${i.vision_url?`<p class="credit">${i.photo_url?'Rechts das echte Foto, links ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.foto_nachbar?' 📸 Foto aus der Nachbarschaft.':''}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
+  ${i.vision_url&&i.photo_url?'<div class="vcmp"><input type="range" id="dv" min="0" max="360" value="180" aria-label="Vorher und nachher vergleichen"><div><span>← Heute</span><span>KI-Entwurf →</span></div></div>':''}
+  ${i.vision_url?`<p class="credit">${i.photo_url?'Links das echte Foto, rechts ein KI-Entwurf: so könnte es aussehen, nichts davon ist geplant. Zum Vergleichen auf dem Bild hin und her ziehen.':'Eine freie KI-Skizze ohne Foto: Die Umgebung ist erfunden, es geht um die Idee. Nichts davon ist geplant.'}${i.foto_nachbar?' 📸 Foto aus der Nachbarschaft.':''}${i.photo_credit?` Foto: ${i.photo_credit_url?`<a href="${esc(i.photo_credit_url)}" target="_blank" rel="noopener">${esc(i.photo_credit)}</a>`:esc(i.photo_credit)}, bearbeitet mit KI.`:''}</p>`:''}
   <h2>${esc(i.title)}</h2><div class="meta" style="margin:0 0 8px"><span class="vt" style="background:${BZ[l.b]}">${esc(l.o)}</span>${i.example?'<span class="ex">Beispiel</span>':''}${mmbOk(i)?'<span class="mmbb">💶 Mitmachbudget-tauglich</span>':''}${l.n?`<span>${esc(l.n)}</span>`:''}<span>· ${ago(i.created_at)}</span></div>
   ${i.example?'<p class="hint">Eine Beispielidee vom Projektteam, damit du siehst, was möglich ist.</p>':''}
   ${i.body?`<p style="margin:0 0 10px">${esc(i.body)}</p>`:''}
@@ -867,7 +873,7 @@ function renderDetail(i,nw){const l=loc(i),mine=me.rated[i.id]||0,own=me.mine.in
   $('d-share').addEventListener('click',()=>share(i));
   const da=$('d-antrag');if(da)da.addEventListener('click',()=>openAntrag(i));
   bindMmb(i);
-  const dv=$('dv');if(dv)dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});
+  const dv=$('dv');if(dv){dv.addEventListener('input',()=>{$('dbig').querySelector('svg').innerHTML=sceneSVG(i,{cmp:+dv.value,key:'dv'})});dragCmp($('dbig'),dv,360,'detail')}
   const r=$('rate');if(r)r.addEventListener('click',async e=>{const b=e.target.closest('[data-r]');if(!b)return;const n=+b.dataset.r;const old=me.rated[i.id];
     me.rated[i.id]=n;save();try{await api.rate(i.id,n);track('idee_bewertet',{sterne:n,beispiel:!!i.example});toast(old?'Bewertung geändert':'Danke für deine Sterne!')}catch(err){toast('Bewertung hat nicht geklappt');if(old)me.rated[i.id]=old;else delete me.rated[i.id];save()}
     await loadIdeas();const fresh=IDEAS.find(x=>x.id===i.id);if(fresh&&cur==='idee'){const y=$('main').scrollTop;renderDetail(fresh);loadComments(i.id);$('main').scrollTop=y}});
@@ -960,7 +966,7 @@ function route(){const h=location.hash.slice(1);
   if(!cur)show('karte')}
 window.addEventListener('hashchange',route);
 // Neue Version? Handys halten die Seite gern im Speicher. Dann einmal frisch laden.
-const APPV='20261225c';
+const APPV='20261229a';
 async function checkVersion(){try{const r=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
   if(r.v&&r.v!==APPV){const k='bvi-reload-'+r.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
     location.replace(location.pathname+'?v='+r.v+location.hash)}}catch(e){}}

@@ -631,3 +631,11 @@ details.nofoto .note{margin:0 0 10px}
 .mmok input{width:auto;margin:0}
 .mmbox{margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--card,#eef4f4)}
 .mmdone{margin:12px 0 0;font-weight:700}
+
+/* Vergleich: direkt auf dem Bild ziehen */
+.cmpdrag{touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.vhandle{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:#fff;pointer-events:none;box-shadow:0 0 6px rgba(0,0,0,.35)}
+.vhandle::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#fff;color:#0b3c46;font:700 15px/30px system-ui;text-align:center;letter-spacing:1px;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+.vclip[hidden]~.vhandle{display:none}
+.vcmp input{accent-color:var(--pri)}
+.vcmp div span{color:var(--pri)}
