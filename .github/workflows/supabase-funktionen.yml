@@ -28,7 +28,7 @@ jobs:
               "https://api.supabase.com/v1/projects/$PROJECT/database/query" \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
             cat out.json; echo
-            if [ "$code" -ge 300 ]; then echo "Fehler $code in $f"; exit 1; fi
+            if [ "$code" -ge 300 ]; then echo "::error title=Datenbank $f::$(head -c 600 out.json | tr -d '\n')"; exit 1; fi
           done
       - name: Funktionen hochladen
         run: |
